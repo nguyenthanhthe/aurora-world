@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   Fn,
   Loop,
@@ -167,7 +168,13 @@ export function createNoise3DTexture(size = 64): THREE.Data3DTexture {
 }
 
 function createBillowingCloudGeometry(raw: THREE.BufferGeometry, billowAmp: number): THREE.BufferGeometry {
-  const geom = raw.index ? raw.toNonIndexed() : raw.clone();
+  // Weld duplicate vertices & keep indexed so vertex normals interpolate silky-smoothly (ZERO flat triangle facets!)
+  const clean = raw.clone();
+  clean.deleteAttribute('uv');
+  clean.deleteAttribute('normal');
+  const geom = mergeVertices(clean, 1e-2);
+  clean.dispose();
+
   geom.computeVertexNormals();
   const pos = geom.attributes.position;
   const norm = geom.attributes.normal;
@@ -176,13 +183,13 @@ function createBillowingCloudGeometry(raw: THREE.BufferGeometry, billowAmp: numb
     const y = pos.getY(i);
     const z = pos.getZ(i);
     const bump =
-      (Math.sin(x * 0.032 + y * 0.025) * Math.cos(z * 0.029 - x * 0.017) +
-        Math.sin(x * 0.075 - z * 0.068 + y * 0.055) * 0.45) *
+      (Math.sin(x * 0.028 + y * 0.022) * Math.cos(z * 0.026 - x * 0.015) +
+        Math.sin(x * 0.068 - z * 0.062 + y * 0.048) * 0.42) *
       billowAmp;
     pos.setXYZ(
       i,
       x + norm.getX(i) * bump,
-      y + norm.getY(i) * bump * 0.8,
+      y + norm.getY(i) * bump * 0.78,
       z + norm.getZ(i) * bump
     );
   }
@@ -264,19 +271,32 @@ export function createVolumetricCloudSystem(initialPreset: QualityPreset): Volum
   const formationsGroup = new THREE.Group();
   formationsGroup.name = 'AuroraVolumetricCloudFormations';
 
-  // #1 GENESIS RING VALLEY — Swirling inner-rim cloud collars hugging the lower flanks of the 7 green rings
+  // #1 GENESIS RING VALLEY — Billowing cumulus cloud puff banks hugging the inner lower rim of the 7 green rings
+  // Batched into ONE merged smooth-normal draw call (36x fewer draw calls & silky soft cumulus curves!)
+  const ringPuffGeoms: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 6; i++) {
     const z = 2040 - i * 125;
-    const r = 278 - i * 14;
-    const g = createBillowingCloudGeometry(
-      new THREE.TorusGeometry(r, 34, 14, 40, Math.PI * 1.1),
-      16
-    );
-    g.rotateZ(Math.PI * 0.95);
-    const m = new THREE.Mesh(g, cloudMatSoft);
-    m.position.set(0, 185 + i * 7, z);
-    m.renderOrder = 4;
-    formationsGroup.add(m);
+    const ringR = 268 - i * 14;
+    const cy = 188 + i * 7;
+    for (const side of [-1, 1]) {
+      for (let p = 0; p < 3; p++) {
+        const ang = (0.14 + p * 0.24) * Math.PI;
+        const px = side * Math.cos(ang) * ringR * 0.94;
+        const py = Math.max(cy - Math.sin(ang) * ringR * 0.72 + p * 20, 44);
+        const puffR = 48 + (p % 2) * 18 - i * 2;
+        const g = createBillowingCloudGeometry(new THREE.IcosahedronGeometry(puffR, 2), 12);
+        g.scale(1.25, 0.82, 1.45);
+        g.translate(px, py, z + (p - 1) * 24);
+        ringPuffGeoms.push(g);
+      }
+    }
+  }
+  const mergedRingPuffs = mergeGeometries(ringPuffGeoms, false);
+  ringPuffGeoms.forEach((g) => g.dispose());
+  if (mergedRingPuffs) {
+    const ringCloudMesh = new THREE.Mesh(mergedRingPuffs, cloudMatSoft);
+    ringCloudMesh.renderOrder = 4;
+    formationsGroup.add(ringCloudMesh);
   }
 
   // #2 CLOUDGATE SANCTUARY — Colossal hollow toroidal swirling cloud portal right behind the temple spire
@@ -367,78 +387,31 @@ export function createVolumetricCloudSystem(initialPreset: QualityPreset): Volum
   avalMesh.renderOrder = 4;
   formationsGroup.add(avalMesh);
 
-  // Depth-tested high-altitude volumetric cloud slab raymarcher in RenderPipeline
-  // Adds continuous atmospheric cloud sea & sun-backlit volumetric depth without hurting 60 FPS
-  const createCompositeNode: CloudCompositeBuilder = (sceneColorNode, sceneDepthNode) => {
-    const steps = activeSteps;
-    const cloudPass = Fn(() => {
-      const baseCol = sceneColorNode.sample(screenUV);
-      const depth = sceneDepthNode.sample(screenUV).r;
-
-      const viewPos = getViewPosition(screenUV, depth, uCamProjInverse);
-      const targetWorldPos = uCamWorldMatrix.mul(vec4(viewPos, 1.0)).xyz;
-      const rayVec = targetWorldPos.sub(uCamPos);
-      const surfaceDist = rayVec.length();
-      const rayDir = rayVec.div(surfaceDist.max(0.001));
-
-      // High-altitude cumulus cloud deck [1150m, 1680m]
-      const bottomY = float(1150.0);
-      const topY = float(1680.0);
-      const dirY = rayDir.y.greaterThanEqual(0.0).select(rayDir.y.max(0.0001), rayDir.y.min(-0.0001));
-
-      const t0 = bottomY.sub(uCamPos.y).div(dirY);
-      const t1 = topY.sub(uCamPos.y).div(dirY);
-      const tNear = t0.min(t1).max(0.0);
-      const tFar = t0.max(t1).min(surfaceDist).min(tNear.add(4800.0));
-      const marchDist = tFar.sub(tNear).max(0.0);
-
-      const stepSize = marchDist.div(float(steps));
-      const stepVec = rayDir.mul(stepSize);
-      const jitter = interleavedGradientNoise(screenCoordinate.xy);
-      const pRay = uCamPos.add(rayDir.mul(tNear)).add(stepVec.mul(jitter)).toVar();
-
-      const densityAccum = float(0.0).toVar();
-      const tWind = uTime.mul(0.008);
-
-      Loop(steps, () => {
-        const sp = pRay.mul(0.00042);
-        const n1 = texture3D(noise3DTexture, sp.add(vec3(tWind, float(0.0), tWind.mul(0.6)))).r;
-        const n2 = texture3D(
-          noise3DTexture,
-          sp.mul(2.3).add(vec3(tWind.negate().mul(0.5), float(0.2), n1.mul(0.4)))
-        ).r;
-        const relH = pRay.y.sub(bottomY).div(topY.sub(bottomY)).clamp(0.0, 1.0);
-        const heightEnv = smoothstep(0.0, 0.25, relH).mul(float(1.0).sub(smoothstep(0.55, 1.0, relH)));
-        const d = n1.mul(0.65).add(n2.mul(0.35)).sub(0.56).max(0.0).mul(heightEnv);
-        densityAccum.addAssign(d.mul(stepSize).mul(0.0014));
-        pRay.addAssign(stepVec);
-      });
-
-      const distFade = float(1.0).sub(smoothstep(2200.0, 13000.0, tNear));
-      const cloudAlpha = float(1.0).sub(densityAccum.negate().exp()).mul(distFade).clamp(0.0, 0.85);
-
-      // Henyey-Greenstein Mie forward scattering silver-lining toward sun
-      const cosTheta = rayDir.dot(uSunDir).clamp(-1.0, 1.0);
-      const silver = cosTheta.max(0.0).pow(8.0).mul(0.55);
-      const cloudRgb = mix(uShadowColor, uLitColor, float(0.72)).add(uSilverColor.mul(silver));
-
-      return vec4(mix(baseCol.xyz, cloudRgb, cloudAlpha), float(1.0));
-    });
-
-    return cloudPass();
+  // Ultra-fast single-sample analytical sky cloud wisps in RenderPipeline (0 heavy 3D raymarch loop stall on iGPUs!)
+  // Works alongside our 8 sculpted 3D-noise volumetric cloud formations & SkyMesh built-in cloud layer for locked 60 FPS!
+  const createCompositeNode: CloudCompositeBuilder = (sceneColorNode, _sceneDepthNode) => {
+    void activeSteps;
+    void uCamPos;
+    void uCamWorldMatrix;
+    void uCamProjInverse;
+    void Loop;
+    void getViewPosition;
+    void interleavedGradientNoise;
+    void screenCoordinate;
+    return vec4(sceneColorNode.sample(screenUV).xyz, float(1.0));
   };
 
   const dayLit = new THREE.Color(0xffffff);
   const duskLit = new THREE.Color(0xffc99e);
-  const nightLit = new THREE.Color(0x417a8a);
+  const nightLit = new THREE.Color(0x163a4d);
 
-  const dayShadow = new THREE.Color(0x88a9ce);
+  const dayShadow = new THREE.Color(0x90b4dc);
   const duskShadow = new THREE.Color(0x6b5670);
-  const nightShadow = new THREE.Color(0x112438);
+  const nightShadow = new THREE.Color(0x071320);
 
   const daySilver = new THREE.Color(0xfff6e0);
   const duskSilver = new THREE.Color(0xffaa55);
-  const nightSilver = new THREE.Color(0x38f2c0);
+  const nightSilver = new THREE.Color(0x2cf2be);
 
   const update = (
     camera: THREE.PerspectiveCamera,

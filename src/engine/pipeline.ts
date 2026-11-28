@@ -2,14 +2,13 @@ import * as THREE from 'three/webgpu';
 import {
   Fn,
   Loop,
-  emissive,
   float,
   getViewPosition,
+  interleavedGradientNoise,
   mix,
-  mrt,
   mul,
-  output,
   pass,
+  screenCoordinate,
   screenUV,
   smoothstep,
   uniform,
@@ -53,7 +52,7 @@ export function createAuroraPipeline(
   const uSunDir = uniform(new THREE.Vector3(0, 1, 0));
   const uSunScreenPos = uniform(new THREE.Vector2(0.5, 0.5));
   const uSunScreenVis = uniform(0.0);
-  const uHazeColor = uniform(new THREE.Color(0xb2d5f5));
+  const uHazeColor = uniform(new THREE.Color(0x9bc4eb));
   const uSunGlowColor = uniform(new THREE.Color(0xfff1d2));
 
   const sunProjScratch = new THREE.Vector3();
@@ -65,19 +64,17 @@ export function createAuroraPipeline(
   const rebuildGraph = () => {
     const cfg = QUALITY_PRESETS[activePreset];
 
+    // Single crisp HDR scene pass (zero redundant MRT overhead -> maximum FPS on both iGPU and RTX!)
     const scenePass = pass(scene, camera, { samples: 0 });
-    scenePass.setMRT(mrt({ output, emissive }));
-
     const colorNode = scenePass.getTextureNode('output');
     const depthNode = scenePass.getTextureNode('depth');
-    const emissiveNode = scenePass.getTextureNode('emissive');
 
-    // Step 1: Depth-occluded 8-SDF volumetric cloud raymarching composite
     const withClouds = cloudCompositeBuilder
       ? cloudCompositeBuilder(colorNode, depthNode)
       : colorNode;
 
-    // Step 2: Physical height-exponential Aerial Perspective + Mie sun halo + volumetric radial sun shafts
+    // Physical distant aerial perspective (keeps foreground crisp 0-350m, layers distant km arches into alpine blue mist)
+    // + ultra-fast dithered 6-tap volumetric radial sun shafts through stone arches
     const aerialAndShafts = Fn(() => {
       const baseCol = (withClouds as ReturnType<typeof vec4>).xyz;
       const depth = depthNode.sample(screenUV).r;
@@ -88,52 +85,50 @@ export function createAuroraPipeline(
       const dist = rayVec.length();
       const rayDir = rayVec.div(dist.max(0.001));
 
-      // Skip sky pixels (depth ~ 1.0 in standard depth buffer) for terrain fog, keep sky clean
       const isTerrain = float(1.0).sub(smoothstep(0.9996, 0.99999, depth));
 
-      // Exponential height-weighted aerial perspective (keeps meadows crisp, melts distant km cliffs into alpine mist)
+      // Clear foreground up to 340m, smooth atmospheric depth layering across 0.4km -> 15km
+      const hazeDist = dist.sub(340.0).max(0.0);
       const heightDensity = float(1.0)
-        .sub(smoothstep(0.0, 950.0, worldPos.y.max(0.0)))
-        .mul(0.75)
-        .add(0.25);
-      const opticalDepth = dist.mul(0.000185).mul(heightDensity);
+        .sub(smoothstep(0.0, 1200.0, worldPos.y.max(0.0)))
+        .mul(0.65)
+        .add(0.35);
+      const opticalDepth = hazeDist.mul(0.000145).mul(heightDensity);
       const fogAmount = float(1.0)
         .sub(opticalDepth.negate().exp())
-        .clamp(0.0, 0.84)
+        .clamp(0.0, 0.72)
         .mul(isTerrain);
 
-      // Forward Mie scattering tint toward the sun
       const sunDot = rayDir.dot(uSunDir).max(0.0);
-      const mieGlow = sunDot.pow(7.0).mul(0.55);
-      const fogTint = mix(uHazeColor, uSunGlowColor, mieGlow.clamp(0.0, 0.85));
+      const mieGlow = sunDot.pow(8.0).mul(0.45);
+      const fogTint = mix(uHazeColor, uSunGlowColor, mieGlow.clamp(0.0, 0.8));
 
       let result = mix(baseCol, fogTint, fogAmount);
 
-      // Screen-space radial volumetric sun shafts streaming through giant stone arches & cliff openings
       if (cfg.godRaysEnabled) {
-        const deltaUV = screenUV.sub(uSunScreenPos).mul(float(1.0 / 12.0)).mul(0.78);
-        const sampleUV = screenUV.toVar();
+        const jitter = interleavedGradientNoise(screenCoordinate.xy);
+        const deltaUV = screenUV.sub(uSunScreenPos).mul(float(1.0 / 6.0)).mul(0.68);
+        const sampleUV = screenUV.sub(deltaUV.mul(jitter)).toVar();
         const shaftAccum = float(0.0).toVar();
         const decay = float(1.0).toVar();
 
-        Loop(12, () => {
+        Loop(6, () => {
           sampleUV.subAssign(deltaUV);
           const clampedUV = sampleUV.clamp(vec2(0.001), vec2(0.999));
           const sDepth = depthNode.sample(clampedUV).r;
-          // Sky pixels behind ring openings emit light shafts
           const skyMask = smoothstep(0.9985, 0.99995, sDepth);
           shaftAccum.addAssign(skyMask.mul(decay));
-          decay.mulAssign(0.88);
+          decay.mulAssign(0.84);
         });
 
         const radialFade = float(1.0)
-          .sub(screenUV.distance(uSunScreenPos).mul(0.95))
+          .sub(screenUV.distance(uSunScreenPos).mul(1.05))
           .clamp(0.0, 1.0);
         const shafts = shaftAccum
-          .div(12.0)
+          .div(6.0)
           .mul(radialFade)
           .mul(uSunScreenVis)
-          .mul(0.32);
+          .mul(0.24);
         result = result.add(uSunGlowColor.mul(shafts));
       }
 
@@ -142,25 +137,23 @@ export function createAuroraPipeline(
 
     let finalNode: THREE.Node = aerialAndShafts();
 
-    // Step 3: Selective HDR Bloom (starship thrusters, citadel lights, aurora curtains, sunlit cloud edges) + subtle Lensflare
+    // Single selective HDR Bloom pass (lights up starship thrusters, aurora ribbons, citadel rings, sunlit clouds with half the GPU passes!)
     if (cfg.bloomEnabled) {
-      const emissiveBloom = bloom(emissiveNode, 0.58, 0.5, 0.12);
-      const sceneBloom = bloom(finalNode as never, 0.18, 0.35, 1.18);
-      finalNode = (finalNode as ReturnType<typeof vec4>).add(emissiveBloom).add(sceneBloom);
+      const sceneBloom = bloom(finalNode as never, 0.24, 0.4, 1.25);
+      finalNode = (finalNode as ReturnType<typeof vec4>).add(sceneBloom);
 
       if (cfg.lensflareEnabled) {
         const flarePass = lensflare(sceneBloom, {
-          threshold: uniform(0.9),
-          ghostAttenuationFactor: uniform(30),
+          threshold: uniform(1.0),
+          ghostAttenuationFactor: uniform(32),
           ghostSpacing: uniform(0.22),
         });
-        finalNode = (finalNode as ReturnType<typeof vec4>).add(mul(flarePass as never, 0.18));
+        finalNode = (finalNode as ReturnType<typeof vec4>).add(mul(flarePass as never, 0.14));
       }
     }
 
-    // Subtle cinematic vignette + boot exposure fade
     const centered = screenUV.sub(vec2(0.5, 0.5));
-    const vig = float(1.0).sub(centered.dot(centered).mul(0.28)).clamp(0.72, 1.0);
+    const vig = float(1.0).sub(centered.dot(centered).mul(0.24)).clamp(0.76, 1.0);
     renderPipeline.outputNode = vec4(
       (finalNode as ReturnType<typeof vec4>).xyz.mul(vig).mul(uExposureFade),
       float(1.0)
@@ -181,7 +174,6 @@ export function createAuroraPipeline(
     uHazeColor.value.copy(atmosphere.getHazeColor());
     uSunGlowColor.value.copy(atmosphere.getSunGlowColor());
 
-    // Project distant sun to screen coordinates for radial volumetric light shafts
     cam.getWorldDirection(camForwardScratch);
     const facingSun = camForwardScratch.dot(sunDir);
     if (facingSun > 0.05 && sunDir.y > -0.05) {
@@ -215,8 +207,6 @@ export function createAuroraPipeline(
     setExposureFade: (fade: number) => {
       uExposureFade.value = Math.min(Math.max(fade, 0), 1);
     },
-    dispose: () => {
-      // RenderPipeline resources disposed with renderer
-    },
+    dispose: () => {},
   };
 }

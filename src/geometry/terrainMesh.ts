@@ -82,7 +82,7 @@ export function createBasinTerrainGroup(material: THREE.Material): THREE.Group {
       const mesh = new THREE.Mesh(geom, material);
       mesh.position.set(centerX, 0, centerZ);
       mesh.receiveShadow = true;
-      mesh.castShadow = true;
+      mesh.castShadow = false; // Terrain receives CSM shadows from megastructures without multiplying shadow-pass tris
       mesh.name = `TerrainTile_${tx}_${tz}`;
       group.add(mesh);
     }

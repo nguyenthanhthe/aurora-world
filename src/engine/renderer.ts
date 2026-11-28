@@ -5,39 +5,39 @@ import type { QualityConfig, QualityPreset } from '../types/world';
 export const QUALITY_PRESETS: Record<QualityPreset, QualityConfig> = {
   balanced: {
     label: 'Balanced',
-    pixelRatioCap: 1.0,
+    pixelRatioCap: 0.85,
     shadowMapSize: 1024,
-    shadowCascades: 3,
-    shadowMaxFar: 1400,
-    cloudSteps: 16,
+    shadowCascades: 2,
+    shadowMaxFar: 900,
+    cloudSteps: 8,
     cloudResolutionScale: 0.5,
-    grassCount: 42000,
+    grassCount: 36000,
     bloomEnabled: true,
     lensflareEnabled: false,
     godRaysEnabled: false,
   },
   high: {
     label: 'High (60 FPS Target)',
-    pixelRatioCap: 1.5,
-    shadowMapSize: 2048,
-    shadowCascades: 4,
-    shadowMaxFar: 2200,
-    cloudSteps: 26,
+    pixelRatioCap: 1.0,
+    shadowMapSize: 1024,
+    shadowCascades: 2,
+    shadowMaxFar: 1200,
+    cloudSteps: 12,
     cloudResolutionScale: 0.5,
-    grassCount: 85000,
+    grassCount: 72000,
     bloomEnabled: true,
-    lensflareEnabled: true,
+    lensflareEnabled: false,
     godRaysEnabled: true,
   },
   ultra: {
     label: 'Ultra Cinema',
-    pixelRatioCap: 2.0,
+    pixelRatioCap: 1.5,
     shadowMapSize: 2048,
-    shadowCascades: 4,
-    shadowMaxFar: 2600,
-    cloudSteps: 38,
+    shadowCascades: 3,
+    shadowMaxFar: 1800,
+    cloudSteps: 18,
     cloudResolutionScale: 0.65,
-    grassCount: 135000,
+    grassCount: 110000,
     bloomEnabled: true,
     lensflareEnabled: true,
     godRaysEnabled: true,
@@ -64,6 +64,7 @@ export interface AuroraRendererContext {
   readonly sunLight: THREE.DirectionalLight;
   readonly csmShadowNode: CSMShadowNode;
   readonly setQuality: (preset: QualityPreset) => void;
+  readonly setDynamicPixelRatio: (scale: number) => void;
   readonly resize: (width: number, height: number) => void;
   readonly dispose: () => void;
 }
@@ -77,17 +78,17 @@ export async function createAuroraRenderer(
   const preferReversed = options.useReversedDepth ?? false;
 
   const renderer = new THREE.WebGPURenderer({
-    antialias: false,
+    antialias: true,
     forceWebGL: Boolean(options.forceWebGL),
     reversedDepthBuffer: preferReversed && !options.forceWebGL,
-    powerPreference: 'high-performance',
   });
 
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 0.62;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.pixelRatioCap));
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  let activeCap = cfg.pixelRatioCap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeCap));
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
 
   await renderer.init();
@@ -97,28 +98,34 @@ export async function createAuroraRenderer(
 
   container.appendChild(renderer.domElement);
 
-  const sunLight = new THREE.DirectionalLight(0xfff6e5, 3.6);
+  const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.35);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(cfg.shadowMapSize, cfg.shadowMapSize);
   sunLight.shadow.camera.near = 1;
-  sunLight.shadow.camera.far = 3600;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.45;
+  sunLight.shadow.camera.far = 3200;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.55;
 
   const csmShadowNode = new CSMShadowNode(sunLight, {
     cascades: cfg.shadowCascades,
     maxFar: cfg.shadowMaxFar,
     mode: 'practical',
-    lightMargin: 320,
+    lightMargin: 280,
   });
   sunLight.shadow.shadowNode = csmShadowNode;
 
   const setQuality = (preset: QualityPreset) => {
     const next = QUALITY_PRESETS[preset];
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, next.pixelRatioCap));
+    activeCap = next.pixelRatioCap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeCap));
     sunLight.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
     csmShadowNode.maxFar = next.shadowMaxFar;
     csmShadowNode.updateFrustums();
+  };
+
+  const setDynamicPixelRatio = (scale: number) => {
+    const clamped = Math.min(Math.max(scale, 0.65), activeCap);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, clamped));
   };
 
   const resize = (width: number, height: number) => {
@@ -137,6 +144,7 @@ export async function createAuroraRenderer(
     sunLight,
     csmShadowNode,
     setQuality,
+    setDynamicPixelRatio,
     resize,
     dispose,
   };

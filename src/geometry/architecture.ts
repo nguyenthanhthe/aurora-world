@@ -29,35 +29,62 @@ function buildDome(r: number, x: number, y: number, z: number): THREE.BufferGeom
   return normalizeGeom(g);
 }
 
-function buildClassicalPalace(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
-  // #1 Genesis Ring Valley grand wide classical palace spanning 240m across the valley floor
+function buildClassicalPalace(
+  marbleMat: THREE.Material,
+  roofMat: THREE.Material,
+  recessMat: THREE.Material,
+  windowGlowMat: THREE.Material
+): THREE.Group {
+  // #1 Genesis Ring Valley grand wide classical palace spanning 245m across the valley floor
   const group = new THREE.Group();
   const baseY = getTerrainHeight(0, 2250);
   const stoneParts: THREE.BufferGeometry[] = [];
   const roofParts: THREE.BufferGeometry[] = [];
+  const recessParts: THREE.BufferGeometry[] = [];
+  const glowParts: THREE.BufferGeometry[] = [];
 
-  // Stepped grand plinth & wide colonnade wings
-  stoneParts.push(buildBox(245, 7, 44, 0, 3.5, 0));
-  stoneParts.push(buildBox(180, 20, 28, 0, 17, 0));
-  stoneParts.push(buildBox(64, 34, 36, 0, 24, 0));
+  // Stepped grand plinth, projecting cornice ledges & wide colonnade wings
+  stoneParts.push(buildBox(256, 7, 48, 0, 3.5, 0));
+  stoneParts.push(buildBox(242, 2.2, 40, 0, 8.0, 0));
+  stoneParts.push(buildBox(186, 20, 28, 0, 18.5, 0));
+  stoneParts.push(buildBox(194, 2.5, 34, 0, 29.0, 0)); // classical entablature cornice
+  stoneParts.push(buildBox(66, 34, 36, 0, 25, 0));
+  stoneParts.push(buildBox(74, 3.0, 42, 0, 42.5, 0)); // central pediment cornice
 
-  // Flanking arched pavilion towers & classical colonnade pillars
-  for (const sx of [-105, -62, 62, 105]) {
-    stoneParts.push(buildBox(26, 30, 32, sx, 22, 0));
-    roofParts.push(buildDome(13, sx, 37, 0));
+  // Deep shaded colonnade portals & arched windows along both facades (gives true architectural depth!)
+  for (let x = -108; x <= 108; x += 12) {
+    recessParts.push(buildBox(5.5, 13, 2, x + 6, 16.5, 14.2));
+    recessParts.push(buildBox(5.5, 13, 2, x + 6, 16.5, -14.2));
+    glowParts.push(buildBox(3.4, 7.5, 1.2, x + 6, 16.0, 15.1));
   }
-  roofParts.push(buildDome(22, 0, 41, 0));
-  stoneParts.push(buildCyl(1.4, 2.2, 16, 8, 0, 66, 0));
+  recessParts.push(buildBox(18, 22, 3, 0, 19, 18.2));
+  glowParts.push(buildBox(12, 14, 1.5, 0, 18.5, 19.3));
 
-  for (let x = -112; x <= 112; x += 12) {
-    stoneParts.push(buildCyl(1.5, 1.8, 19, 8, x, 16.5, 18));
-    stoneParts.push(buildCyl(1.5, 1.8, 19, 8, x, 16.5, -18));
+  // Flanking arched pavilion towers, stepped drums & classical colonnade pillars
+  for (const sx of [-105, -62, 62, 105]) {
+    stoneParts.push(buildBox(26, 30, 32, sx, 23, 0));
+    stoneParts.push(buildBox(30, 2.4, 36, sx, 38.5, 0));
+    stoneParts.push(buildCyl(13.5, 14.2, 6, 14, sx, 41.5, 0));
+    roofParts.push(buildDome(13.2, sx, 44.5, 0));
+    stoneParts.push(buildCyl(0.7, 1.2, 9, 6, sx, 56, 0));
+  }
+  stoneParts.push(buildCyl(23, 24.5, 8, 18, 0, 47, 0));
+  roofParts.push(buildDome(22.5, 0, 51, 0));
+  stoneParts.push(buildCyl(1.4, 2.4, 18, 8, 0, 74, 0));
+
+  for (let x = -114; x <= 114; x += 12) {
+    stoneParts.push(buildCyl(1.45, 1.85, 20, 8, x, 18.0, 18.5));
+    stoneParts.push(buildCyl(1.45, 1.85, 20, 8, x, 18.0, -18.5));
   }
 
   const stoneMerged = mergeGeometries(stoneParts, false);
   const roofMerged = mergeGeometries(roofParts, false);
+  const recessMerged = mergeGeometries(recessParts, false);
+  const glowMerged = mergeGeometries(glowParts, false);
   stoneParts.forEach((g) => g.dispose());
   roofParts.forEach((g) => g.dispose());
+  recessParts.forEach((g) => g.dispose());
+  glowParts.forEach((g) => g.dispose());
 
   if (stoneMerged) {
     const m = new THREE.Mesh(stoneMerged, marbleMat);
@@ -68,6 +95,16 @@ function buildClassicalPalace(marbleMat: THREE.Material, roofMat: THREE.Material
   if (roofMerged) {
     const m = new THREE.Mesh(roofMerged, roofMat);
     m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (recessMerged) {
+    const m = new THREE.Mesh(recessMerged, recessMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (glowMerged) {
+    const m = new THREE.Mesh(glowMerged, windowGlowMat);
     group.add(m);
   }
 
@@ -342,15 +379,28 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
   group.name = 'AuroraHeroArchitecture';
 
   const marbleMat = new THREE.MeshStandardMaterial({
-    color: 0xedeae1,
-    roughness: 0.72,
+    color: 0xe6dcc8,
+    roughness: 0.74,
     metalness: 0.04,
   });
 
   const roofMat = new THREE.MeshStandardMaterial({
-    color: 0xc8c3b6,
-    roughness: 0.65,
-    metalness: 0.08,
+    color: 0x8d958c,
+    roughness: 0.62,
+    metalness: 0.14,
+  });
+
+  const recessMat = new THREE.MeshStandardMaterial({
+    color: 0x3b352c,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+
+  const palaceWindowGlowMat = new THREE.MeshStandardMaterial({
+    color: 0x3f372b,
+    emissive: new THREE.Color(0xffca7a),
+    emissiveIntensity: 0.0,
+    roughness: 0.35,
   });
 
   const citadelHullMat = new THREE.MeshStandardMaterial({
@@ -373,7 +423,9 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
   });
 
   const [palace, cloudgate, village, citadel, bayCity, castle] = await Promise.all([
-    registry.loadHeroModel('palace_classical', () => buildClassicalPalace(marbleMat, roofMat)),
+    registry.loadHeroModel('palace_classical', () =>
+      buildClassicalPalace(marbleMat, roofMat, recessMat, palaceWindowGlowMat)
+    ),
     registry.loadHeroModel('cloudgate_temple', () => buildCloudgateTemple(marbleMat, roofMat)),
     registry.loadHeroModel('village_cluster', () => buildTitanVillage(marbleMat, roofMat)),
     registry.loadHeroModel('citadel_ring', () =>
@@ -386,9 +438,11 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
   group.add(palace, cloudgate, village, citadel, bayCity, castle);
 
   const updateEmissive = (skyPhase: number) => {
-    // Subtly brightens Aurora Citadel window rings from crisp daylight into glowing emerald-cyan beacon at twilight
+    // Subtly brightens Aurora Citadel rings & classical palace windows as twilight falls
     const t = Math.min(Math.max((skyPhase - 0.35) / 0.65, 0), 1);
     citadelEmissiveMat.emissiveIntensity = 0.25 + t * 2.8;
+    const lanternT = Math.min(Math.max((skyPhase - 0.52) / 0.4, 0), 1);
+    palaceWindowGlowMat.emissiveIntensity = lanternT * 2.2;
   };
 
   return { group, updateEmissive };

@@ -352,20 +352,26 @@ async function bootstrap(): Promise<void> {
     rendererCtx.resize(w, h);
   });
 
-  // Render loop & smoothed FPS telemetry
+  // Render loop, per-frame draw-call counter & live Adaptive Resolution Governor (keeps FPS smooth on any GPU!)
   let lastNow = performance.now();
   let simTime = 0;
   let smoothedFrameMs = 16.6;
   let hudAccum = 0;
   let lastActiveLandmark: LandmarkId | null = 1;
+  let prevRenderCalls = 0;
+  let lastFrameCalls = 0;
+  let prevRenderTris = 0;
+  let lastFrameTris = 0;
+  let dynamicScale = 1.0;
+  let adaptCooldown = 0;
 
   window.__AURORA_DEBUG__ = {
     getTelemetry: (): TelemetrySnapshot => ({
       backend: isWebGPU ? 'webgpu' : 'webgl2',
       fps: Number((1000 / Math.max(smoothedFrameMs, 1)).toFixed(1)),
       frameMs: Number(smoothedFrameMs.toFixed(2)),
-      drawCalls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
+      drawCalls: lastFrameCalls,
+      triangles: lastFrameTris,
       activeLandmarkId: lastActiveLandmark,
       mode: explorer.mode,
       skyPhase: atmosphere.getSkyPhase(),
@@ -398,7 +404,20 @@ async function bootstrap(): Promise<void> {
     const rawDt = (now - lastNow) / 1000;
     lastNow = now;
     const dt = Math.min(Math.max(rawDt, 0.0001), 0.05);
-    smoothedFrameMs = smoothedFrameMs * 0.92 + rawDt * 1000 * 0.08;
+    smoothedFrameMs = smoothedFrameMs * 0.9 + rawDt * 1000 * 0.1;
+
+    // Gentle Adaptive Pixel Ratio Governor prevents sustained frame drops on integrated GPUs
+    adaptCooldown += rawDt;
+    if (adaptCooldown > 1.5) {
+      adaptCooldown = 0;
+      if (smoothedFrameMs > 28 && dynamicScale > 0.72) {
+        dynamicScale = Math.max(0.7, dynamicScale - 0.12);
+        rendererCtx.setDynamicPixelRatio(dynamicScale);
+      } else if (smoothedFrameMs < 14 && dynamicScale < 1.0) {
+        dynamicScale = Math.min(1.0, dynamicScale + 0.08);
+        rendererCtx.setDynamicPixelRatio(dynamicScale);
+      }
+    }
 
     if (worldEntered && exposureFade < 1) {
       exposureFade = Math.min(exposureFade + dt / 1.15, 1);
@@ -438,7 +457,13 @@ async function bootstrap(): Promise<void> {
     ]);
     soundscape.update(camera.position.y, step.speed, skyPhase, nearestWater, nearestShip);
 
+    prevRenderCalls = renderer.info.render.calls;
+    prevRenderTris = renderer.info.render.triangles;
     pipeline.render();
+    const cDelta = renderer.info.render.calls - prevRenderCalls;
+    const tDelta = renderer.info.render.triangles - prevRenderTris;
+    lastFrameCalls = cDelta > 0 ? cDelta : renderer.info.render.calls;
+    lastFrameTris = tDelta > 0 ? tDelta : renderer.info.render.triangles;
 
     // Throttle DOM compass/FPS updates to ~12 Hz so UI never steals GPU frame time
     hudAccum += dt;

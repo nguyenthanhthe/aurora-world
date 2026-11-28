@@ -8,14 +8,14 @@ function clamp01(v: number): number {
 
 export function computeSunDirectionForSkyPhase(skyPhaseInput: number): Vec3 {
   const phase = clamp01(skyPhaseInput);
-  // 0.0 => crisp alpine noon (~48 deg elevation, 205 deg azimuth matching the 11 reference photos)
+  // 0.0 => crisp alpine noon (~44 deg elevation, 128 deg raking side-light azimuth for sculptural shadows)
   // 0.5 => golden sunset (~8 deg elevation)
   // 1.0 => deep aurora twilight (-14 deg below horizon)
   const elevationDeg =
     phase <= 0.5
-      ? 48 - (phase / 0.5) * 40
+      ? 44 - (phase / 0.5) * 36
       : 8 - ((phase - 0.5) / 0.5) * 22;
-  const azimuthDeg = 205 + phase * 55;
+  const azimuthDeg = 128 + phase * 68;
 
   const elev = (elevationDeg * Math.PI) / 180;
   const azim = (azimuthDeg * Math.PI) / 180;
@@ -113,6 +113,7 @@ export function createAtmosphereRig(
 
     const nextTarget = pmremGenerator.fromScene(envScene);
     scene.environment = nextTarget.texture;
+    scene.environmentIntensity = 0.22;
     if (envRenderTarget) envRenderTarget.dispose();
     envRenderTarget = nextTarget;
     lastEnvPhase = currentSkyPhase;
@@ -128,18 +129,18 @@ export function createAtmosphereRig(
 
     if (currentSkyPhase <= 0.6) {
       sunLight.color.copy(daySunColor).lerp(duskSunColor, duskFactor * 0.85);
-      sunLight.intensity = THREE.MathUtils.lerp(4.0, 2.0, currentSkyPhase / 0.6);
+      sunLight.intensity = THREE.MathUtils.lerp(2.75, 1.45, currentSkyPhase / 0.6);
     } else {
       sunLight.color.copy(duskSunColor).lerp(nightMoonColor, nightFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(2.0, 0.9, nightFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(1.45, 0.98, nightFactor);
     }
 
     hemisphereLight.color
       .copy(daySkyColor)
       .lerp(duskSkyColor, duskFactor * 0.55)
-      .lerp(nightSkyColor, nightFactor * 0.9);
+      .lerp(nightSkyColor, nightFactor * 0.85);
     hemisphereLight.groundColor.copy(dayGroundColor).lerp(nightGroundColor, nightFactor);
-    hemisphereLight.intensity = THREE.MathUtils.lerp(1.05, 0.58, nightFactor);
+    hemisphereLight.intensity = THREE.MathUtils.lerp(0.62, 0.56, nightFactor);
 
     activeHazeColor
       .copy(dayHazeColor)
@@ -152,12 +153,14 @@ export function createAtmosphereRig(
       .lerp(nightGlowColor, nightFactor * 0.92);
 
     skyMesh.sunPosition.value.copy(sunDirWorld);
-    skyMesh.turbidity.value = THREE.MathUtils.lerp(2.6, 7.2, duskFactor);
-    skyMesh.rayleigh.value = THREE.MathUtils.lerp(1.65, 0.32, nightFactor);
-    skyMesh.mieCoefficient.value = THREE.MathUtils.lerp(0.0045, 0.016, duskFactor);
-    skyMesh.cloudCoverage.value = THREE.MathUtils.lerp(0.36, 0.14, nightFactor);
+    skyMesh.turbidity.value = THREE.MathUtils.lerp(2.2, 6.5, duskFactor);
+    skyMesh.rayleigh.value = THREE.MathUtils.lerp(1.45, 0.34, nightFactor);
+    skyMesh.mieCoefficient.value = THREE.MathUtils.lerp(0.0038, 0.014, duskFactor);
+    skyMesh.cloudCoverage.value = THREE.MathUtils.lerp(0.38, 0.14, nightFactor);
 
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(1.02, 1.32, nightFactor);
+    // Calibrated for Three.js r187 SkyMesh HDR luminance + AgX filmic tone mapping (crisp alpine daylight & glowing aurora night)
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(0.68, 1.12, nightFactor);
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.28, 0.22, nightFactor);
 
     if (Math.abs(currentSkyPhase - lastEnvPhase) > 0.06) {
       refreshEnvironment();

@@ -12,7 +12,7 @@ import {
   vec3,
 } from 'three/tsl';
 import type { QualityPreset } from '../types/world';
-import { getTerrainHeight, getTerrainNormal } from '../world/terrain';
+import { getTerrainHeight } from '../world/terrain';
 import { getWaterSurfaceHeight } from '../world/hydrology';
 
 // Tuft geometry: 3 crossed tapered grass blades per instance => 3x visual density per draw call!
@@ -35,11 +35,11 @@ function createGrassTuftGeometry(): THREE.BufferGeometry {
     const ca = Math.cos(a);
     const sa = Math.sin(a);
     const [ox, oz] = offsets[b];
-    const w0 = 0.085;
-    const w1 = 0.05;
-    const h1 = 0.55;
-    const h2 = 1.15;
-    const lean = 0.16;
+    const w0 = 0.055;
+    const w1 = 0.032;
+    const h1 = 0.24;
+    const h2 = 0.48;
+    const lean = 0.09;
 
     // 5 vertices per curved tapered blade (root L/R, mid L/R, tip)
     const verts: [number, number, number, number, number][] = [
@@ -79,9 +79,9 @@ function hashSeed(i: number): number {
 }
 
 const TUFT_COUNTS: Record<QualityPreset, number> = {
-  balanced: 14000, // 42k visible blades
-  high: 28000,     // 84k visible blades
-  ultra: 44000,    // 132k visible blades
+  balanced: 8500,  // 25.5k crisp alpine blades
+  high: 16000,     // 48k crisp alpine blades
+  ultra: 28000,    // 84k crisp alpine blades
 };
 
 export interface MeadowSystem {
@@ -114,7 +114,7 @@ export function createMeadowSystem(initialPreset: QualityPreset): MeadowSystem {
   });
 
   grassMat.positionNode = windOffset();
-  grassMat.colorNode = mix(color(0x284d1f), color(0x7fb452), uv().y.pow(0.85));
+  grassMat.colorNode = mix(color(0x1b3a15), color(0x528236), uv().y.pow(0.85));
 
   // Purple-blue alpine wildflower clusters in Vista #1 meadow
   const flowerMat = new THREE.MeshStandardNodeMaterial({
@@ -123,7 +123,7 @@ export function createMeadowSystem(initialPreset: QualityPreset): MeadowSystem {
     side: THREE.DoubleSide,
   });
   flowerMat.positionNode = windOffset();
-  flowerMat.colorNode = mix(color(0x3a6430), color(0x6f7ed9), uv().y.pow(1.4));
+  flowerMat.colorNode = mix(color(0x284b20), color(0x4c5ec2), uv().y.pow(1.2));
 
   const maxTufts = TUFT_COUNTS.ultra;
   const maxFlowers = 5500;
@@ -146,11 +146,14 @@ export function createMeadowSystem(initialPreset: QualityPreset): MeadowSystem {
   let activePreset: QualityPreset = initialPreset;
   let lastSnapX = Infinity;
   let lastSnapZ = Infinity;
+  let prevCamX = Infinity;
+  let prevCamZ = Infinity;
+  let lastScatterTime = -10;
   const dummy = new THREE.Object3D();
 
   const scatterAround = (cx: number, cz: number) => {
     const targetTufts = TUFT_COUNTS[activePreset];
-    const radius = activePreset === 'balanced' ? 105 : 135;
+    const radius = activePreset === 'balanced' ? 68 : 88;
 
     let grassWritten = 0;
     let flowerWritten = 0;
@@ -170,8 +173,10 @@ export function createMeadowSystem(initialPreset: QualityPreset): MeadowSystem {
       if (wy > 225 || wy < 1.2) continue;
       const waterY = getWaterSurfaceHeight(wx, wz);
       if (waterY !== null && wy <= waterY + 0.6) continue;
-      const normal = getTerrainNormal(wx, wz);
-      if (normal[1] < 0.74) continue;
+      // Fast 2-sample slope rejection (3x faster than full 4-sample getTerrainNormal!)
+      const hx = getTerrainHeight(wx + 3.0, wz) - wy;
+      const hz = getTerrainHeight(wx, wz + 3.0) - wy;
+      if (hx * hx + hz * hz > 7.5) continue;
 
       const scale = 0.68 + r3 * 0.72;
       dummy.position.set(wx, wy - 0.08, wz);
@@ -201,19 +206,31 @@ export function createMeadowSystem(initialPreset: QualityPreset): MeadowSystem {
   const update = (cameraPos: THREE.Vector3, time: number) => {
     uTime.value = time;
 
+    const frameDistSq =
+      Number.isFinite(prevCamX)
+        ? (cameraPos.x - prevCamX) ** 2 + (cameraPos.z - prevCamZ) ** 2
+        : 0;
+    prevCamX = cameraPos.x;
+    prevCamZ = cameraPos.z;
+
     // Hide micro-grass cleanly when soaring high above the valley floor for zero wasted GPU work
     const groundBelow = getTerrainHeight(cameraPos.x, cameraPos.z);
     const agl = cameraPos.y - groundBelow;
-    const visible = agl < 175;
+    const visible = agl < 115;
     group.visible = visible;
     if (!visible) return;
 
-    const snapStep = 22;
+    // Skip expensive scatter rebuilds mid-flight or during high-speed vista glides (> 6m/frame) -> zero FPS drops!
+    if (frameDistSq > 36 && Number.isFinite(lastSnapX)) return;
+    if (time - lastScatterTime < 0.45 && Number.isFinite(lastSnapX)) return;
+
+    const snapStep = 34;
     const sx = Math.round(cameraPos.x / snapStep) * snapStep;
     const sz = Math.round(cameraPos.z / snapStep) * snapStep;
     if (sx !== lastSnapX || sz !== lastSnapZ) {
       lastSnapX = sx;
       lastSnapZ = sz;
+      lastScatterTime = time;
       scatterAround(sx, sz);
     }
   };

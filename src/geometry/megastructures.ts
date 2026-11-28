@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Vec3 } from '../types/world';
 import { HORIZON_RING_SPEC } from '../world/landmarks';
 
@@ -21,13 +21,18 @@ function prepareVertexAoGeometry(
   wetness = 0.0,
   displaceAmp = 0.0
 ): THREE.BufferGeometry {
-  const geom = rawGeom.index ? rawGeom.toNonIndexed() : rawGeom.clone();
-  geom.deleteAttribute('uv');
+  // IMPORTANT: Weld duplicate seam vertices (including Icosahedron/Dodecahedron primitives) BEFORE displacement
+  // so every cliff, buttress, and ring arch stays 100% smooth and watertight with ZERO triangle cracks!
+  const clean = rawGeom.clone();
+  clean.deleteAttribute('uv');
+  clean.deleteAttribute('normal');
+  const welded = mergeVertices(clean, 1e-2);
+  clean.dispose();
 
-  const pos = geom.attributes.position;
   if (displaceAmp > 0) {
-    geom.computeVertexNormals();
-    const norm = geom.attributes.normal;
+    welded.computeVertexNormals();
+    const pos = welded.attributes.position;
+    const norm = welded.attributes.normal;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
@@ -42,12 +47,14 @@ function prepareVertexAoGeometry(
     }
   }
 
-  geom.computeVertexNormals();
+  welded.computeVertexNormals();
+  const geom = welded.index ? welded.toNonIndexed() : welded;
+  const pos = geom.attributes.position;
   const norm = geom.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const ny = norm.getY(i);
-    const ao = Math.min(Math.max(aoBase * (0.72 + ny * 0.28), 0.45), 1.0);
+    const ao = Math.min(Math.max(aoBase * (0.72 + ny * 0.28), 0.48), 1.0);
     colors[i * 3] = ao;
     colors[i * 3 + 1] = wetness;
     colors[i * 3 + 2] = 0;
@@ -122,20 +129,20 @@ export function createAllMegastructures(
   );
   limestoneParts.push(ridgeArch);
 
-  // #3 SKYWELL FALLS — 3 concentric terraced circular waterfall cliffs wrapping the north bowl
+  // #3 SKYWELL FALLS — 3 concentric terraced circular waterfall cliffs wrapping the NORTH (-Z) bowl behind the lake
   for (let tier = 0; tier < 3; tier++) {
     const tierR = 250 + tier * 52;
     const tierY = 78 + tier * 88;
-    const tierH = 96;
-    const arc = new THREE.CylinderGeometry(tierR, tierR + 28, tierH, 36, 4, true, Math.PI * 0.65, Math.PI * 0.7);
+    const tierH = 98;
+    const arc = new THREE.CylinderGeometry(tierR, tierR + 30, tierH, 36, 4, true, Math.PI * 0.62, Math.PI * 0.76);
     arc.translate(0, tierY, 420);
-    // Thicken rim with matching semicircular torus ledge
-    const ledge = new THREE.TorusGeometry(tierR, 26, 12, 36, Math.PI * 0.72);
-    ledge.rotateX(Math.PI / 2);
-    ledge.rotateY(Math.PI * 0.14);
-    ledge.translate(0, tierY + tierH * 0.45, 420);
-    terrainParts.push(prepareVertexAoGeometry(arc, 0.85, 0.45, 10));
-    terrainParts.push(prepareVertexAoGeometry(ledge, 0.88, 0.5, 9));
+    // Rotate -PI/2 around X so Torus +Y maps to -Z (North cliff wall behind waterfalls, NEVER blocking the foreground!)
+    const ledge = new THREE.TorusGeometry(tierR, 26, 12, 36, Math.PI * 0.76);
+    ledge.rotateX(-Math.PI / 2);
+    ledge.rotateY(Math.PI * 0.12);
+    ledge.translate(0, tierY + tierH * 0.46, 420);
+    terrainParts.push(prepareVertexAoGeometry(arc, 0.88, 0.45, 10));
+    terrainParts.push(prepareVertexAoGeometry(ledge, 0.9, 0.5, 9));
   }
 
   // #4 PERFORATED TITAN WALL — Sheer 620m emerald cliff wall pierced by 5 open circular sky-tunnels

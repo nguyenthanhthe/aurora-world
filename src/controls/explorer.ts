@@ -307,7 +307,8 @@ export class ExplorerController {
         : null;
 
     // Bearing degrees: 0 = North (-Z), 90 = East (+X), 180 = South (+Z), 270 = West (-X)
-    const bearingRad = Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw));
+    this.camera.getWorldDirection(this.forwardVec);
+    const bearingRad = Math.atan2(this.forwardVec.x, -this.forwardVec.z);
     const bearingDeg = ((bearingRad * 180) / Math.PI + 360) % 360;
 
     return {

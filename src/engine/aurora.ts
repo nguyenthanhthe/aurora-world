@@ -25,9 +25,9 @@ export function createAuroraCurtains(): AuroraCurtains {
   const uVisibility = uniform(0);
 
   const ribbonConfigs = [
-    { radius: 4200, height: 1150, y: 1550, zOffset: -1800, arcStart: -1.1, arcLen: 2.2, phase: 0.0, scale: 1.0 },
-    { radius: 5200, height: 1350, y: 1850, zOffset: -2400, arcStart: -1.35, arcLen: 2.7, phase: 2.1, scale: 1.3 },
-    { radius: 3400, height: 950, y: 1320, zOffset: -900, arcStart: -0.95, arcLen: 1.9, phase: 4.3, scale: 0.85 },
+    { radius: 2450, height: 820, y: 740, zOffset: 650, arcStart: -1.15, arcLen: 2.3, phase: 0.0, scale: 1.0 },
+    { radius: 3400, height: 1050, y: 980, zOffset: -450, arcStart: -1.35, arcLen: 2.7, phase: 2.1, scale: 1.25 },
+    { radius: 4400, height: 1220, y: 1280, zOffset: -1850, arcStart: -1.25, arcLen: 2.5, phase: 4.3, scale: 0.9 },
   ];
 
   const emerald = color(0x28f5b8);

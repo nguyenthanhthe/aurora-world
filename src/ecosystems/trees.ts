@@ -77,6 +77,9 @@ function seededRand(seed: number): number {
 }
 
 function isTooCloseToAnyVista(x: number, z: number, minDist = 52): boolean {
+  // Keep central Genesis Palace (#1) & Skywell Falls (#3) foreground meadow corridors unobstructed
+  if (z > 2180 && z < 2720 && Math.abs(x) < 185) return true;
+  if (z > 420 && z < 920 && Math.abs(x) < 185) return true;
   for (const l of LANDMARKS) {
     if (Math.hypot(x - l.vistaPos[0], z - l.vistaPos[2]) < minDist) {
       return true;
@@ -119,8 +122,8 @@ export async function createForestSystem(registry: AssetRegistry): Promise<Fores
     return mat;
   };
 
-  const canopyFoliageMat = createWindFoliageMat(0x2e5828);
-  const coniferFoliageMat = createWindFoliageMat(0x1f4226);
+  const canopyFoliageMat = createWindFoliageMat(0x3e7434);
+  const coniferFoliageMat = createWindFoliageMat(0x2a5a32);
 
   const umbrella = buildUmbrellaCanopyGeometries();
   const conifer = buildAlpineConiferGeometries();
@@ -232,8 +235,8 @@ export async function createForestSystem(registry: AssetRegistry): Promise<Fores
     }
     trunks.instanceMatrix.needsUpdate = true;
     foliage.instanceMatrix.needsUpdate = true;
-    trunks.castShadow = true;
-    foliage.castShadow = true;
+    trunks.castShadow = false;
+    foliage.castShadow = false; // Keeps shadow passes >5x faster while foliage receives megastructure shadows
     foliage.receiveShadow = true;
     trunks.name = `${name}_Trunks`;
     foliage.name = `${name}_Foliage`;
