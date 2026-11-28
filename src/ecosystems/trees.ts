@@ -94,9 +94,6 @@ export interface ForestSystem {
 }
 
 export async function createForestSystem(registry: AssetRegistry): Promise<ForestSystem> {
-  // Hook optional hero tree manifest overrides while keeping GPU instanced draw-call budget tiny
-  void registry.getManifest();
-
   const group = new THREE.Group();
   group.name = 'AuroraForestEcosystem';
 
@@ -127,6 +124,25 @@ export async function createForestSystem(registry: AssetRegistry): Promise<Fores
 
   const umbrella = buildUmbrellaCanopyGeometries();
   const conifer = buildAlpineConiferGeometries();
+
+  // Support optional drop-in .glb tree manifest overrides while keeping GPU instanced draw calls minimal
+  const extractFirstMeshGeometry = (root: THREE.Object3D): THREE.BufferGeometry | null => {
+    let found: THREE.BufferGeometry | null = null;
+    root.traverse((obj) => {
+      if (!found && (obj as THREE.Mesh).isMesh) {
+        found = (obj as THREE.Mesh).geometry;
+      }
+    });
+    return found;
+  };
+  const [customCanopy, customPine] = await Promise.all([
+    registry.loadHeroModel('tree_canopy', () => new THREE.Group()),
+    registry.loadHeroModel('tree_pine', () => new THREE.Group()),
+  ]);
+  const canopyFoliageGeom = extractFirstMeshGeometry(customCanopy) ?? umbrella.foliage;
+  const coniferFoliageGeom = extractFirstMeshGeometry(customPine) ?? conifer.foliage;
+  umbrella.foliage = canopyFoliageGeom;
+  conifer.foliage = coniferFoliageGeom;
 
   const umbrellaTransforms: THREE.Matrix4[] = [];
   const coniferTransforms: THREE.Matrix4[] = [];

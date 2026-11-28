@@ -2,7 +2,7 @@ import './ui/styles.css';
 import * as THREE from 'three/webgpu';
 import type { LandmarkId, MovementMode, QualityPreset, TelemetrySnapshot } from './types/world';
 import { AssetRegistry } from './assets/registry';
-import { createAuroraRenderer, resolveDepthBufferMode } from './engine/renderer';
+import { createAuroraRenderer, QUALITY_PRESETS, resolveDepthBufferMode } from './engine/renderer';
 import { createAtmosphereRig } from './engine/atmosphere';
 import { createAuroraCurtains } from './engine/aurora';
 import { createVolumetricCloudSystem } from './engine/clouds';
@@ -182,10 +182,11 @@ async function bootstrap(): Promise<void> {
   };
 
   const capturePhoto = () => {
-    const prevFrozen = photoFrozen;
+    if (photoFrozen) return;
     photoFrozen = true;
-    const wasHidden = hud.toggleCinemaMode();
-    if (!wasHidden) hud.toggleCinemaMode(); // ensure hidden
+    // Preserve prior Cinema Mode state cleanly so pressing P in Cinema Mode never reveals HUD afterwards
+    const toggledToHidden = hud.toggleCinemaMode();
+    if (!toggledToHidden) hud.toggleCinemaMode(); // was already hidden; keep hidden
     pipeline.render();
     try {
       const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -197,8 +198,8 @@ async function bootstrap(): Promise<void> {
       // Ignore headless canvas security errors
     }
     window.setTimeout(() => {
-      hud.toggleCinemaMode();
-      photoFrozen = prevFrozen;
+      if (toggledToHidden) hud.toggleCinemaMode();
+      photoFrozen = false;
     }, 350);
   };
 
@@ -259,6 +260,11 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('keydown', (e) => {
     if (!worldEntered) return;
+    if (e.code === 'Escape' && hud.isDrawerOpen()) {
+      hud.setDrawerOpen(false);
+      requestLock();
+      return;
+    }
     if (e.code === 'Tab') {
       e.preventDefault();
       const open = hud.toggleDrawer();
@@ -410,11 +416,12 @@ async function bootstrap(): Promise<void> {
     adaptCooldown += rawDt;
     if (adaptCooldown > 1.5) {
       adaptCooldown = 0;
+      const presetCap = QUALITY_PRESETS[activeQuality].pixelRatioCap;
       if (smoothedFrameMs > 28 && dynamicScale > 0.72) {
         dynamicScale = Math.max(0.7, dynamicScale - 0.12);
         rendererCtx.setDynamicPixelRatio(dynamicScale);
-      } else if (smoothedFrameMs < 14 && dynamicScale < 1.0) {
-        dynamicScale = Math.min(1.0, dynamicScale + 0.08);
+      } else if (smoothedFrameMs < 14 && dynamicScale < presetCap) {
+        dynamicScale = Math.min(presetCap, dynamicScale + 0.08);
         rendererCtx.setDynamicPixelRatio(dynamicScale);
       }
     }
@@ -481,6 +488,14 @@ async function bootstrap(): Promise<void> {
         backend: isWebGPU ? 'webgpu' : 'webgl2',
       });
     }
+  });
+  window.addEventListener('pagehide', () => {
+    renderer.setAnimationLoop(null);
+    pipeline.dispose();
+    atmosphere.dispose();
+    clouds.noise3DTexture.dispose();
+    soundscape.dispose();
+    rendererCtx.dispose();
   });
 }
 

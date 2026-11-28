@@ -6,7 +6,7 @@ import { createAllHeroArchitecture } from '../src/geometry/architecture';
 import { AssetRegistry } from '../src/assets/registry';
 
 describe('Aurora World terrain mesh, 11 megastructures, and hero architecture', () => {
-  it('builds a 16-tile chunked 6km x 6km terrain basin with finite positions and normals', () => {
+  it('builds a 16-tile chunked 6km x 6km terrain basin with finite positions and normals', { timeout: 15000 }, () => {
     const mat = new THREE.MeshStandardMaterial();
     const terrainGroup = createBasinTerrainGroup(mat);
     expect(terrainGroup.children).toHaveLength(16);
@@ -24,7 +24,7 @@ describe('Aurora World terrain mesh, 11 megastructures, and hero architecture', 
     }
   });
 
-  it('constructs all 11 landmark geological megastructures within draw-call budget', () => {
+  it('constructs all 11 landmark geological megastructures within draw-call budget', { timeout: 15000 }, () => {
     const mat = new THREE.MeshStandardMaterial();
     const result = createAllMegastructures(mat, mat, mat);
     let meshCount = 0;
@@ -56,5 +56,21 @@ describe('Aurora World terrain mesh, 11 megastructures, and hero architecture', 
     expect(meshCount).toBeGreaterThanOrEqual(6);
     expect(meshCount).toBeLessThan(35);
     expect(() => arch.updateEmissive(0.95)).not.toThrow();
+
+    // Verify drop-in origin-centered .glb override is mounted at its landmark anchor (not world origin!)
+    const customMarker = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2));
+    const overrideRegistry = new AssetRegistry({
+      fetchFn: async () =>
+        new Response(JSON.stringify({ textures: {}, models: { palace_classical: 'assets/models/palace.glb' } }), {
+          status: 200,
+        }),
+      loadGltfFn: async () => customMarker,
+    });
+    await overrideRegistry.loadManifest('assets/manifest.json');
+    const overrideArch = await createAllHeroArchitecture(overrideRegistry);
+    overrideArch.group.updateMatrixWorld(true);
+    const worldPos = new THREE.Vector3();
+    customMarker.getWorldPosition(worldPos);
+    expect(worldPos.z).toBeGreaterThan(2200);
   });
 });

@@ -60,12 +60,22 @@ export function createAuroraPipeline(
 
   let activePreset: QualityPreset = initialPreset;
   let cloudCompositeBuilder: CloudCompositeBuilder | null = initialCloudComposite;
+  const activeDisposableNodes: Array<{ dispose?: () => void }> = [];
+
+  const disposeGraphNodes = () => {
+    for (const node of activeDisposableNodes) {
+      node.dispose?.();
+    }
+    activeDisposableNodes.length = 0;
+  };
 
   const rebuildGraph = () => {
+    disposeGraphNodes();
     const cfg = QUALITY_PRESETS[activePreset];
 
     // Single crisp HDR scene pass (zero redundant MRT overhead -> maximum FPS on both iGPU and RTX!)
     const scenePass = pass(scene, camera, { samples: 0 });
+    activeDisposableNodes.push(scenePass as unknown as { dispose?: () => void });
     const colorNode = scenePass.getTextureNode('output');
     const depthNode = scenePass.getTextureNode('depth');
 
@@ -85,7 +95,8 @@ export function createAuroraPipeline(
       const dist = rayVec.length();
       const rayDir = rayVec.div(dist.max(0.001));
 
-      const isTerrain = float(1.0).sub(smoothstep(0.9996, 0.99999, depth));
+      // Gate terrain vs SkyMesh dome (~25km) in linear world distance so distant 2-15km landmarks keep true aerial perspective
+      const isTerrain = float(1.0).sub(smoothstep(22500.0, 26800.0, dist));
 
       // Clear foreground up to 340m, smooth atmospheric depth layering across 0.4km -> 15km
       const hazeDist = dist.sub(340.0).max(0.0);
@@ -93,10 +104,10 @@ export function createAuroraPipeline(
         .sub(smoothstep(0.0, 1200.0, worldPos.y.max(0.0)))
         .mul(0.65)
         .add(0.35);
-      const opticalDepth = hazeDist.mul(0.000145).mul(heightDensity);
+      const opticalDepth = hazeDist.mul(0.000115).mul(heightDensity);
       const fogAmount = float(1.0)
         .sub(opticalDepth.negate().exp())
-        .clamp(0.0, 0.72)
+        .clamp(0.0, 0.68)
         .mul(isTerrain);
 
       const sunDot = rayDir.dot(uSunDir).max(0.0);
@@ -116,7 +127,8 @@ export function createAuroraPipeline(
           sampleUV.subAssign(deltaUV);
           const clampedUV = sampleUV.clamp(vec2(0.001), vec2(0.999));
           const sDepth = depthNode.sample(clampedUV).r;
-          const skyMask = smoothstep(0.9985, 0.99995, sDepth);
+          // At near=0.5, far=28000: depth(10km)=0.999967, sky(25km)=0.999998 -> strict sky-only occlusion mask
+          const skyMask = smoothstep(0.999982, 0.999997, sDepth);
           shaftAccum.addAssign(skyMask.mul(decay));
           decay.mulAssign(0.84);
         });
@@ -140,6 +152,7 @@ export function createAuroraPipeline(
     // Single selective HDR Bloom pass (lights up starship thrusters, aurora ribbons, citadel rings, sunlit clouds with half the GPU passes!)
     if (cfg.bloomEnabled) {
       const sceneBloom = bloom(finalNode as never, 0.24, 0.4, 1.25);
+      activeDisposableNodes.push(sceneBloom as unknown as { dispose?: () => void });
       finalNode = (finalNode as ReturnType<typeof vec4>).add(sceneBloom);
 
       if (cfg.lensflareEnabled) {
@@ -148,6 +161,7 @@ export function createAuroraPipeline(
           ghostAttenuationFactor: uniform(32),
           ghostSpacing: uniform(0.22),
         });
+        activeDisposableNodes.push(flarePass as unknown as { dispose?: () => void });
         finalNode = (finalNode as ReturnType<typeof vec4>).add(mul(flarePass as never, 0.14));
       }
     }
@@ -181,7 +195,8 @@ export function createAuroraPipeline(
         .copy(cam.position)
         .addScaledVector(sunDir, 12000)
         .project(cam);
-      uSunScreenPos.value.set(sunProjScratch.x * 0.5 + 0.5, sunProjScratch.y * 0.5 + 0.5);
+      // screenUV uses top-left origin (y=0 at top), whereas NDC y=+1 is top -> flip Y!
+      uSunScreenPos.value.set(sunProjScratch.x * 0.5 + 0.5, 0.5 - sunProjScratch.y * 0.5);
       const elevFade = THREE.MathUtils.smoothstep(sunDir.y, -0.05, 0.18);
       uSunScreenVis.value = THREE.MathUtils.smoothstep(facingSun, 0.05, 0.65) * elevFade;
     } else {
@@ -207,6 +222,8 @@ export function createAuroraPipeline(
     setExposureFade: (fade: number) => {
       uExposureFade.value = Math.min(Math.max(fade, 0), 1);
     },
-    dispose: () => {},
+    dispose: () => {
+      disposeGraphNodes();
+    },
   };
 }

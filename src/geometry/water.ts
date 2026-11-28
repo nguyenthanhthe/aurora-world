@@ -183,21 +183,17 @@ export function createHydrologyWaterSystem(waterNormals: THREE.Texture): Hydrolo
     const scroll1 = texture(waterNormals, vec2(uvc.x.mul(2.5), uvc.y.mul(5.0).add(uTime.mul(1.35)))).x;
     const scroll2 = texture(waterNormals, vec2(uvc.x.mul(5.0), uvc.y.mul(9.0).add(uTime.mul(2.2)))).y;
     const foam = scroll1.mul(0.55).add(scroll2.mul(0.45));
-
-    const sideFade = smoothstep(0.0, 0.16, uvc.x).mul(float(1.0).sub(smoothstep(0.84, 1.0, uvc.x)));
-    const topBottomFade = smoothstep(0.0, 0.08, uvc.y).mul(float(1.0).sub(smoothstep(0.92, 1.0, uvc.y)));
     const streak = sin(uvc.x.mul(24.0).add(foam.mul(4.0))).mul(0.2).add(0.8);
-
     const col = mix(color(0xd3ecff), color(0xffffff), smoothstep(0.25, 0.78, foam.mul(streak)));
-    const alpha = foam.mul(0.55).add(0.38).mul(sideFade).mul(topBottomFade).clamp(0.0, 0.9);
-    return vec3(col).mul(1.05).add(vec3(alpha.mul(0.0)));
+    return vec3(col).mul(1.05);
   });
 
   const wfAlphaFn = Fn(() => {
     const uvc = uv();
     const scroll1 = texture(waterNormals, vec2(uvc.x.mul(2.5), uvc.y.mul(5.0).add(uTime.mul(1.35)))).x;
     const sideFade = smoothstep(0.0, 0.16, uvc.x).mul(float(1.0).sub(smoothstep(0.84, 1.0, uvc.x)));
-    return scroll1.mul(0.45).add(0.45).mul(sideFade).clamp(0.0, 0.88);
+    const topBottomFade = smoothstep(0.0, 0.08, uvc.y).mul(float(1.0).sub(smoothstep(0.92, 1.0, uvc.y)));
+    return scroll1.mul(0.45).add(0.45).mul(sideFade).mul(topBottomFade).clamp(0.0, 0.88);
   });
 
   waterfallMat.colorNode = wfFn();

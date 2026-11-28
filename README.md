@@ -4,8 +4,8 @@ A GPU-accelerated, browser-native continuous `6 km × 6 km` 3D open-world visual
 
 ## Features
 - **11 Unified Landmarks & Grounded Vistas (`1–9`, `0`, `-`):** Genesis Ring Valley, Cloudgate Sanctuary, Skywell Falls, Perforated Titan Wall, Canopy Oculus, Horizon Ring & Cloud Cascade, Crown Spire, Aurora Citadel, Cloud Sea Bay, Ribbed River Valley, and Window Monolith.
-- **Native WebGPU + Automatic WebGL 2 Fallback:** `THREE.WebGPURenderer`, `THREE.RenderPipeline` (MRT `{ output, emissive }`), 4-cascade `CSMShadowNode`, `SkyMesh` Rayleigh/Mie physical sky + PMREM reflections, radial volumetric sun shafts, selective HDR `BloomNode` + `LensflareNode`, and `AgXToneMapping`.
-- **8 Iconic Volumetric Cloud Formations + Aurora Borealis:** Seamless `64³` `Data3DTexture` TSL raymarched cloud slab + sculpted soft-edge 3D-noise cloud vortices, avalanches, and sky portals, plus a smooth **Daylight ↔ Aurora Twilight** transition.
+- **Native WebGPU + Automatic WebGL 2 Fallback:** `THREE.WebGPURenderer`, single-pass HDR `THREE.RenderPipeline`, `CSMShadowNode`, `SkyMesh` Rayleigh/Mie physical sky + PMREM reflections, distance-gated aerial perspective, dithered radial sun shafts, selective HDR `BloomNode` + `LensflareNode`, and `AgXToneMapping`.
+- **8 Iconic Volumetric Cloud Formations + Aurora Borealis:** Seamless `64³` `Data3DTexture` 3D-noise volumetric cloud vortices, ring collars, avalanches, and sky portals paired with `SkyMesh` high-altitude clouds, plus a smooth **Daylight ↔ Aurora Twilight** transition.
 - **Bundled CC0 PBR Triplanar Terrain:** Real Poly Haven CC0 scanned rock, alpine grass, snow, and water normal textures (~5.8 MB) blended triplanarly via TSL `triplanarTextures` with drop-in `.glb` hero model override slots in `public/assets/manifest.json`.
 - **Living World:** Strictly downhill hydrology (`#8 → #10 → #3 → #9` + tributaries), multi-tier waterfalls, GPU-instanced wind-swaying meadows & multi-biome forests, 3-class starship fleet flying verified arch-clearing Catmull-Rom corridors, and zero-dependency procedural Web Audio.
 

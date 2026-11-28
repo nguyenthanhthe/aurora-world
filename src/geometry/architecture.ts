@@ -35,9 +35,8 @@ function buildClassicalPalace(
   recessMat: THREE.Material,
   windowGlowMat: THREE.Material
 ): THREE.Group {
-  // #1 Genesis Ring Valley grand wide classical palace spanning 245m across the valley floor
+  // #1 Genesis Ring Valley grand wide classical palace spanning 245m across the valley floor (origin-centered)
   const group = new THREE.Group();
-  const baseY = getTerrainHeight(0, 2250);
   const stoneParts: THREE.BufferGeometry[] = [];
   const roofParts: THREE.BufferGeometry[] = [];
   const recessParts: THREE.BufferGeometry[] = [];
@@ -108,7 +107,6 @@ function buildClassicalPalace(
     group.add(m);
   }
 
-  group.position.set(0, baseY - 1.5, 2250);
   group.name = 'Hero01_GenesisPalace';
   return group;
 }
@@ -148,16 +146,14 @@ function buildCloudgateTemple(marbleMat: THREE.Material, roofMat: THREE.Material
     group.add(m);
   }
 
-  const y = getTerrainHeight(-1750, -1550);
-  group.position.set(-1750, y - 4, -1550);
-  group.rotation.y = -0.35;
   group.name = 'Hero02_CloudgateTemple';
   return group;
 }
 
 function buildTitanVillage(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
-  // #4 Perforated Titan Wall: ~60 tiny whitewashed cottages clustered organically at base
+  // #4 Perforated Titan Wall: ~60 tiny whitewashed cottages clustered organically at base (local Y relative to anchor)
   const group = new THREE.Group();
+  const anchorY = getTerrainHeight(-1540, 1260);
   const walls: THREE.BufferGeometry[] = [];
   const roofs: THREE.BufferGeometry[] = [];
 
@@ -168,17 +164,17 @@ function buildTitanVillage(marbleMat: THREE.Material, roofMat: THREE.Material): 
     const lz = Math.sin(a) * r * 0.85;
     const wx = -1540 + lx;
     const wz = 1260 + lz;
-    const wy = getTerrainHeight(wx, wz);
+    const ly = getTerrainHeight(wx, wz) - anchorY;
 
     const w = 5.5 + (i % 4) * 1.6;
     const h = 4.2 + (i % 3) * 1.5;
     const d = 6.0 + ((i * 7) % 3) * 1.8;
     const rot = (i * 0.71) % Math.PI;
-    walls.push(buildBox(w, h, d, lx, wy + h * 0.5 - 0.5, lz, rot));
+    walls.push(buildBox(w, h, d, lx, ly + h * 0.5 - 0.5, lz, rot));
 
     const roof = new THREE.ConeGeometry(Math.max(w, d) * 0.72, 3.2, 4);
     roof.rotateY(rot + Math.PI * 0.25);
-    roof.translate(lx, wy + h + 1.1, lz);
+    roof.translate(lx, ly + h + 1.1, lz);
     roofs.push(normalizeGeom(roof));
   }
 
@@ -199,7 +195,6 @@ function buildTitanVillage(marbleMat: THREE.Material, roofMat: THREE.Material): 
     group.add(m);
   }
 
-  group.position.set(-1540, 0, 1260);
   group.name = 'Hero04_TitanVillage';
   return group;
 }
@@ -287,7 +282,6 @@ function buildAuroraCitadel(
     group.add(m);
   }
 
-  group.position.set(0, 145, -1600);
   group.name = 'Hero08_AuroraCitadel';
   return group;
 }
@@ -329,7 +323,6 @@ function buildBayTerraceCities(marbleMat: THREE.Material, roofMat: THREE.Materia
     group.add(m);
   }
 
-  group.position.set(-2060, 0, -420);
   group.name = 'Hero09_BayTerraceCity';
   return group;
 }
@@ -365,10 +358,24 @@ function buildValleyCastle(marbleMat: THREE.Material, roofMat: THREE.Material): 
     group.add(m);
   }
 
-  const y = getTerrainHeight(-45, -535);
-  group.position.set(-45, y - 1, -535);
   group.name = 'Hero10_ValleyCastle';
   return group;
+}
+
+function mountAtLandmark(
+  model: THREE.Object3D,
+  name: string,
+  x: number,
+  y: number,
+  z: number,
+  rotY = 0
+): THREE.Group {
+  const anchor = new THREE.Group();
+  anchor.name = name;
+  anchor.position.set(x, y, z);
+  anchor.rotation.y = rotY;
+  anchor.add(model);
+  return anchor;
 }
 
 export async function createAllHeroArchitecture(registry: AssetRegistry): Promise<{
@@ -435,7 +442,28 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
     registry.loadHeroModel('valley_castle', () => buildValleyCastle(marbleMat, roofMat)),
   ]);
 
-  group.add(palace, cloudgate, village, citadel, bayCity, castle);
+  // Apply world anchor transforms AFTER loadHeroModel so drop-in origin-centered .glb overrides align 1:1
+  group.add(
+    mountAtLandmark(palace, 'Anchor_Hero01_GenesisPalace', 0, getTerrainHeight(0, 2250) - 1.5, 2250),
+    mountAtLandmark(
+      cloudgate,
+      'Anchor_Hero02_CloudgateTemple',
+      -1750,
+      getTerrainHeight(-1750, -1550) - 4,
+      -1550,
+      -0.35
+    ),
+    mountAtLandmark(
+      village,
+      'Anchor_Hero04_TitanVillage',
+      -1540,
+      getTerrainHeight(-1540, 1260),
+      1260
+    ),
+    mountAtLandmark(citadel, 'Anchor_Hero08_AuroraCitadel', 0, 145, -1600),
+    mountAtLandmark(bayCity, 'Anchor_Hero09_BayTerraceCity', -2060, 0, -420),
+    mountAtLandmark(castle, 'Anchor_Hero10_ValleyCastle', -45, getTerrainHeight(-45, -535) - 1, -535)
+  );
 
   const updateEmissive = (skyPhase: number) => {
     // Subtly brightens Aurora Citadel rings & classical palace windows as twilight falls

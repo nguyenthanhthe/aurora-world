@@ -110,10 +110,13 @@ export function createAtmosphereRig(
     envSky.rayleigh.value = skyMesh.rayleigh.value;
     envSky.mieCoefficient.value = skyMesh.mieCoefficient.value;
     envSky.mieDirectionalG.value = skyMesh.mieDirectionalG.value;
+    const envSkyWithDisc = envSky as unknown as { showSunDisc?: { value: boolean } };
+    if (envSkyWithDisc.showSunDisc) {
+      envSkyWithDisc.showSunDisc.value = false;
+    }
 
     const nextTarget = pmremGenerator.fromScene(envScene);
     scene.environment = nextTarget.texture;
-    scene.environmentIntensity = 0.22;
     if (envRenderTarget) envRenderTarget.dispose();
     envRenderTarget = nextTarget;
     lastEnvPhase = currentSkyPhase;

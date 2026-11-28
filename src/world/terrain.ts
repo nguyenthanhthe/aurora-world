@@ -198,13 +198,13 @@ export function getTerrainHeight(x: number, z: number): number {
     }
   }
 
-  // Smoothly ground every Vista viewpoint pad (~4.5m below vistaPos.y) for exact photo framing
+  // Smoothly ground every Vista viewpoint pad to exact eye height (vy - 1.75m) for zero post-warp drop
   for (let i = 0; i < LANDMARKS.length; i++) {
     const [vx, vy, vz] = LANDMARKS[i].vistaPos;
     const d = Math.hypot(x - vx, z - vz);
     if (d < 130) {
       const padT = 1 - smoothstep(18, 130, d);
-      h = lerp(h, vy - 4.5, padT);
+      h = lerp(h, vy - 1.75, padT);
     }
   }
 

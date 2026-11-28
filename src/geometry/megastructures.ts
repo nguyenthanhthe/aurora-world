@@ -135,6 +135,17 @@ export function createAllMegastructures(
     const tierY = 78 + tier * 88;
     const tierH = 98;
     const arc = new THREE.CylinderGeometry(tierR, tierR + 30, tierH, 36, 4, true, Math.PI * 0.62, Math.PI * 0.76);
+    // Flip open-cylinder triangle winding so cliff normals face INWARD (South into the Skywell bowl toward Vista #3!)
+    const arcIdx = arc.getIndex();
+    if (arcIdx) {
+      for (let k = 0; k < arcIdx.count; k += 3) {
+        const b = arcIdx.getX(k + 1);
+        const c = arcIdx.getX(k + 2);
+        arcIdx.setX(k + 1, c);
+        arcIdx.setX(k + 2, b);
+      }
+      arcIdx.needsUpdate = true;
+    }
     arc.translate(0, tierY, 420);
     // Rotate -PI/2 around X so Torus +Y maps to -Z (North cliff wall behind waterfalls, NEVER blocking the foreground!)
     const ledge = new THREE.TorusGeometry(tierR, 26, 12, 36, Math.PI * 0.76);

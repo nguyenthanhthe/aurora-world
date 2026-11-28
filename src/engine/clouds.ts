@@ -2,15 +2,11 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   Fn,
-  Loop,
   cameraPosition,
   float,
-  getViewPosition,
-  interleavedGradientNoise,
   mix,
   normalWorld,
   positionWorld,
-  screenCoordinate,
   screenUV,
   smoothstep,
   texture3D,
@@ -19,7 +15,6 @@ import {
   vec4,
 } from 'three/tsl';
 import type { LandmarkId, QualityPreset, Vec3 } from '../types/world';
-import { QUALITY_PRESETS } from './renderer';
 import type { CloudCompositeBuilder } from './pipeline';
 
 export interface CloudFormationSpec {
@@ -210,18 +205,13 @@ export interface VolumetricCloudSystem {
   readonly setQuality: (preset: QualityPreset) => void;
 }
 
-export function createVolumetricCloudSystem(initialPreset: QualityPreset): VolumetricCloudSystem {
+export function createVolumetricCloudSystem(_initialPreset: QualityPreset): VolumetricCloudSystem {
   const noise3DTexture = createNoise3DTexture(64);
   const uTime = uniform(0);
   const uSunDir = uniform(new THREE.Vector3(0.3, 0.75, 0.5).normalize());
-  const uCamPos = uniform(new THREE.Vector3());
-  const uCamWorldMatrix = uniform(new THREE.Matrix4());
-  const uCamProjInverse = uniform(new THREE.Matrix4());
   const uLitColor = uniform(new THREE.Color(0xffffff));
   const uShadowColor = uniform(new THREE.Color(0x88a9ce));
   const uSilverColor = uniform(new THREE.Color(0xfff5de));
-
-  let activeSteps = QUALITY_PRESETS[initialPreset].cloudSteps;
 
   // Shared animated 3D-noise volumetric cloud material for all 8 sculpted iconic cloud formations
   // Soft Fresnel edge feathering + Henyey-Greenstein Mie forward-scattering silver lining
@@ -387,17 +377,8 @@ export function createVolumetricCloudSystem(initialPreset: QualityPreset): Volum
   avalMesh.renderOrder = 4;
   formationsGroup.add(avalMesh);
 
-  // Ultra-fast single-sample analytical sky cloud wisps in RenderPipeline (0 heavy 3D raymarch loop stall on iGPUs!)
-  // Works alongside our 8 sculpted 3D-noise volumetric cloud formations & SkyMesh built-in cloud layer for locked 60 FPS!
+  // Pass-through composite hook (all 8 sculpted 3D-noise volumetric formations + SkyMesh clouds render in main pass for locked 60 FPS)
   const createCompositeNode: CloudCompositeBuilder = (sceneColorNode, _sceneDepthNode) => {
-    void activeSteps;
-    void uCamPos;
-    void uCamWorldMatrix;
-    void uCamProjInverse;
-    void Loop;
-    void getViewPosition;
-    void interleavedGradientNoise;
-    void screenCoordinate;
     return vec4(sceneColorNode.sample(screenUV).xyz, float(1.0));
   };
 
@@ -414,16 +395,13 @@ export function createVolumetricCloudSystem(initialPreset: QualityPreset): Volum
   const nightSilver = new THREE.Color(0x2cf2be);
 
   const update = (
-    camera: THREE.PerspectiveCamera,
+    _camera: THREE.PerspectiveCamera,
     time: number,
     sunDir: THREE.Vector3,
     skyPhase: number
   ) => {
     uTime.value = time;
     uSunDir.value.copy(sunDir);
-    uCamPos.value.copy(camera.position);
-    uCamWorldMatrix.value.copy(camera.matrixWorld);
-    uCamProjInverse.value.copy(camera.projectionMatrixInverse);
 
     const dusk = Math.sin(Math.min(skyPhase * 1.45, 1) * Math.PI);
     const night = Math.min(Math.max((skyPhase - 0.55) / 0.45, 0), 1);
@@ -438,9 +416,7 @@ export function createVolumetricCloudSystem(initialPreset: QualityPreset): Volum
     updraftMesh.rotation.y = time * 0.03;
   };
 
-  const setQuality = (preset: QualityPreset) => {
-    activeSteps = QUALITY_PRESETS[preset].cloudSteps;
-  };
+  const setQuality = (_preset: QualityPreset) => {};
 
   return {
     noise3DTexture,

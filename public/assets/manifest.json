@@ -19,8 +19,10 @@
   },
   "models": {
     "palace_classical": null,
+    "cloudgate_temple": null,
     "citadel_ring": null,
     "village_cluster": null,
+    "bay_terrace_city": null,
     "valley_castle": null,
     "tree_canopy": null,
     "tree_pine": null,
