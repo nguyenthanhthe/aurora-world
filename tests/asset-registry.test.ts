@@ -75,8 +75,8 @@ describe('Aurora World hybrid AssetRegistry', () => {
     await registry.loadManifest('assets/manifest.json');
     const palace = await registry.loadHeroModel('palace_classical', () => ({ kind: 'proc_palace' }));
     const citadel = await registry.loadHeroModel('citadel_ring', () => ({ kind: 'proc_citadel' }));
-    expect(palace.kind).toBe('proc_palace');
-    expect(citadel.kind).toBe('proc_citadel');
+    expect((palace as { kind: string }).kind).toBe('proc_palace');
+    expect((citadel as { kind: string }).kind).toBe('proc_citadel');
 
     const fallbackTex = createProceduralFallbackTexture('normal');
     expect(fallbackTex.image.width).toBeGreaterThanOrEqual(64);

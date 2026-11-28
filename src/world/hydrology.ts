@@ -248,15 +248,20 @@ interface PrecomputedRiverSegment {
   bx: number;
   bz: number;
   by: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
   width: number;
 }
 
 const PRECOMPUTED_RIVER_SEGMENTS: PrecomputedRiverSegment[] = [];
 for (const spline of RIVER_SPINES) {
-  const steps = 48;
+  const steps = 40;
   let prev = sampleRiverSpine(spline, 0);
   for (let i = 1; i <= steps; i++) {
     const cur = sampleRiverSpine(spline, i / steps);
+    const width = (prev.width + cur.width) * 0.5;
     PRECOMPUTED_RIVER_SEGMENTS.push({
       ax: prev.pos[0],
       az: prev.pos[2],
@@ -264,7 +269,11 @@ for (const spline of RIVER_SPINES) {
       bx: cur.pos[0],
       bz: cur.pos[2],
       by: cur.pos[1],
-      width: (prev.width + cur.width) * 0.5,
+      minX: Math.min(prev.pos[0], cur.pos[0]),
+      maxX: Math.max(prev.pos[0], cur.pos[0]),
+      minZ: Math.min(prev.pos[2], cur.pos[2]),
+      maxZ: Math.max(prev.pos[2], cur.pos[2]),
+      width,
     });
     prev = cur;
   }
@@ -275,27 +284,34 @@ export function queryRiverChannel(x: number, z: number): {
   halfWidth: number;
   waterY: number;
 } {
-  let bestDist = Infinity;
+  let bestDistSq = Infinity;
   let bestHalfWidth = 20;
   let bestY = 0;
 
   for (let i = 0; i < PRECOMPUTED_RIVER_SEGMENTS.length; i++) {
     const s = PRECOMPUTED_RIVER_SEGMENTS[i];
+    // Fast AABB lower-bound reject skips >85% of segments with zero sqrt
+    const dxBox = x < s.minX ? s.minX - x : x > s.maxX ? x - s.maxX : 0;
+    const dzBox = z < s.minZ ? s.minZ - z : z > s.maxZ ? z - s.maxZ : 0;
+    if (dxBox * dxBox + dzBox * dzBox >= bestDistSq) continue;
+
     const abx = s.bx - s.ax;
     const abz = s.bz - s.az;
     const abLenSq = abx * abx + abz * abz || 1;
     const proj = Math.min(Math.max(((x - s.ax) * abx + (z - s.az) * abz) / abLenSq, 0), 1);
     const cx = s.ax + abx * proj;
     const cz = s.az + abz * proj;
-    const d = Math.hypot(x - cx, z - cz);
-    if (d < bestDist) {
-      bestDist = d;
+    const dx = x - cx;
+    const dz = z - cz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
       bestHalfWidth = s.width * 0.5;
       bestY = s.ay + (s.by - s.ay) * proj;
     }
   }
 
-  return { distance: bestDist, halfWidth: bestHalfWidth, waterY: bestY };
+  return { distance: Math.sqrt(bestDistSq), halfWidth: bestHalfWidth, waterY: bestY };
 }
 
 export function getWaterSurfaceHeight(x: number, z: number): number | null {

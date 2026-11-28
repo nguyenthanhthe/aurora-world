@@ -7,7 +7,4 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
   },
-  optimizeDeps: {
-    exclude: ['@takram/three-atmosphere', '@takram/three-geospatial'],
-  },
 });

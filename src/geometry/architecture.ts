@@ -1,0 +1,395 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { AssetRegistry } from '../assets/registry';
+import { getTerrainHeight } from '../world/terrain';
+
+function normalizeGeom(raw: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = raw.index ? raw.toNonIndexed() : raw.clone();
+  g.deleteAttribute('uv');
+  if (!g.attributes.normal) g.computeVertexNormals();
+  return g;
+}
+
+function buildBox(w: number, h: number, d: number, x: number, y: number, z: number, rotY = 0): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  if (rotY !== 0) g.rotateY(rotY);
+  g.translate(x, y, z);
+  return normalizeGeom(g);
+}
+
+function buildCyl(rt: number, rb: number, h: number, segs: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(rt, rb, h, segs);
+  g.translate(x, y, z);
+  return normalizeGeom(g);
+}
+
+function buildDome(r: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  g.translate(x, y, z);
+  return normalizeGeom(g);
+}
+
+function buildClassicalPalace(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
+  // #1 Genesis Ring Valley grand wide classical palace spanning 240m across the valley floor
+  const group = new THREE.Group();
+  const baseY = getTerrainHeight(0, 2250);
+  const stoneParts: THREE.BufferGeometry[] = [];
+  const roofParts: THREE.BufferGeometry[] = [];
+
+  // Stepped grand plinth & wide colonnade wings
+  stoneParts.push(buildBox(245, 7, 44, 0, 3.5, 0));
+  stoneParts.push(buildBox(180, 20, 28, 0, 17, 0));
+  stoneParts.push(buildBox(64, 34, 36, 0, 24, 0));
+
+  // Flanking arched pavilion towers & classical colonnade pillars
+  for (const sx of [-105, -62, 62, 105]) {
+    stoneParts.push(buildBox(26, 30, 32, sx, 22, 0));
+    roofParts.push(buildDome(13, sx, 37, 0));
+  }
+  roofParts.push(buildDome(22, 0, 41, 0));
+  stoneParts.push(buildCyl(1.4, 2.2, 16, 8, 0, 66, 0));
+
+  for (let x = -112; x <= 112; x += 12) {
+    stoneParts.push(buildCyl(1.5, 1.8, 19, 8, x, 16.5, 18));
+    stoneParts.push(buildCyl(1.5, 1.8, 19, 8, x, 16.5, -18));
+  }
+
+  const stoneMerged = mergeGeometries(stoneParts, false);
+  const roofMerged = mergeGeometries(roofParts, false);
+  stoneParts.forEach((g) => g.dispose());
+  roofParts.forEach((g) => g.dispose());
+
+  if (stoneMerged) {
+    const m = new THREE.Mesh(stoneMerged, marbleMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (roofMerged) {
+    const m = new THREE.Mesh(roofMerged, roofMat);
+    m.castShadow = true;
+    group.add(m);
+  }
+
+  group.position.set(0, baseY - 1.5, 2250);
+  group.name = 'Hero01_GenesisPalace';
+  return group;
+}
+
+function buildCloudgateTemple(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
+  // #2 Cloudgate Sanctuary: curved cliff-carved temple facade + tall gothic-classical central spire
+  const group = new THREE.Group();
+  const parts: THREE.BufferGeometry[] = [];
+  const roofs: THREE.BufferGeometry[] = [];
+
+  for (let i = -8; i <= 8; i++) {
+    const angle = (i / 8) * 0.95;
+    const x = Math.sin(angle) * 118;
+    const z = -Math.cos(angle) * 48 + 48;
+    parts.push(buildBox(14, 56, 16, x, 28, z, -angle));
+    parts.push(buildCyl(2.2, 2.6, 54, 8, x, 27, z + 10));
+  }
+  // Tall majestic central portal & spire
+  parts.push(buildBox(34, 68, 30, 0, 34, 4));
+  parts.push(buildCyl(9, 13, 44, 12, 0, 88, 4));
+  roofs.push(buildCyl(0.8, 9.5, 58, 12, 0, 136, 4));
+
+  const merged = mergeGeometries(parts, false);
+  const roofMerged = mergeGeometries(roofs, false);
+  parts.forEach((g) => g.dispose());
+  roofs.forEach((g) => g.dispose());
+
+  if (merged) {
+    const m = new THREE.Mesh(merged, marbleMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (roofMerged) {
+    const m = new THREE.Mesh(roofMerged, roofMat);
+    m.castShadow = true;
+    group.add(m);
+  }
+
+  const y = getTerrainHeight(-1750, -1550);
+  group.position.set(-1750, y - 4, -1550);
+  group.rotation.y = -0.35;
+  group.name = 'Hero02_CloudgateTemple';
+  return group;
+}
+
+function buildTitanVillage(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
+  // #4 Perforated Titan Wall: ~60 tiny whitewashed cottages clustered organically at base
+  const group = new THREE.Group();
+  const walls: THREE.BufferGeometry[] = [];
+  const roofs: THREE.BufferGeometry[] = [];
+
+  for (let i = 0; i < 62; i++) {
+    const a = i * 2.39996;
+    const r = 14 + Math.sqrt(i) * 15;
+    const lx = Math.cos(a) * r * 1.45;
+    const lz = Math.sin(a) * r * 0.85;
+    const wx = -1540 + lx;
+    const wz = 1260 + lz;
+    const wy = getTerrainHeight(wx, wz);
+
+    const w = 5.5 + (i % 4) * 1.6;
+    const h = 4.2 + (i % 3) * 1.5;
+    const d = 6.0 + ((i * 7) % 3) * 1.8;
+    const rot = (i * 0.71) % Math.PI;
+    walls.push(buildBox(w, h, d, lx, wy + h * 0.5 - 0.5, lz, rot));
+
+    const roof = new THREE.ConeGeometry(Math.max(w, d) * 0.72, 3.2, 4);
+    roof.rotateY(rot + Math.PI * 0.25);
+    roof.translate(lx, wy + h + 1.1, lz);
+    roofs.push(normalizeGeom(roof));
+  }
+
+  const wallMerged = mergeGeometries(walls, false);
+  const roofMerged = mergeGeometries(roofs, false);
+  walls.forEach((g) => g.dispose());
+  roofs.forEach((g) => g.dispose());
+
+  if (wallMerged) {
+    const m = new THREE.Mesh(wallMerged, marbleMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (roofMerged) {
+    const m = new THREE.Mesh(roofMerged, roofMat);
+    m.castShadow = true;
+    group.add(m);
+  }
+
+  group.position.set(-1540, 0, 1260);
+  group.name = 'Hero04_TitanVillage';
+  return group;
+}
+
+function buildAuroraCitadel(
+  hullMat: THREE.Material,
+  darkAlloyMat: THREE.Material,
+  emissiveMat: THREE.MeshStandardMaterial
+): THREE.Group {
+  // #8 AURORA CITADEL — Colossal 600m futuristic white ringed saucer megastructure on sweeping curved pylons
+  const group = new THREE.Group();
+  const hullParts: THREE.BufferGeometry[] = [];
+  const darkParts: THREE.BufferGeometry[] = [];
+  const glowParts: THREE.BufferGeometry[] = [];
+
+  // 4 colossal curved sweeping structural pylons arching from crater rim (y=145) up to saucer underside (y=340)
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(a) * 230, 0, Math.sin(a) * 230),
+      new THREE.Vector3(Math.cos(a) * 145, 78, Math.sin(a) * 145),
+      new THREE.Vector3(Math.cos(a) * 165, 165, Math.sin(a) * 165),
+      new THREE.Vector3(Math.cos(a) * 255, 212, Math.sin(a) * 255),
+    ]);
+    const tube = new THREE.TubeGeometry(curve, 24, 24, 12, false);
+    hullParts.push(normalizeGeom(tube));
+  }
+
+  // Multi-tier concentric 600m-diameter white saucer rings
+  const ringTiers = [
+    { r: 295, tube: 22, y: 235 },
+    { r: 255, tube: 18, y: 215 },
+    { r: 215, tube: 15, y: 252 },
+    { r: 168, tube: 13, y: 266 },
+  ];
+  for (const t of ringTiers) {
+    const torus = new THREE.TorusGeometry(t.r, t.tube, 16, 72);
+    torus.rotateX(Math.PI / 2);
+    torus.scale(1, 0.55, 1);
+    torus.translate(0, t.y, 0);
+    hullParts.push(normalizeGeom(torus));
+  }
+
+  // Recessed dark structural observation window galleries & radial ribbing
+  for (const y of [224, 242, 258]) {
+    const r = y === 224 ? 276 : y === 242 ? 286 : 230;
+    const gallery = new THREE.CylinderGeometry(r, r - 6, 10, 64, 1, true);
+    gallery.translate(0, y, 0);
+    darkParts.push(normalizeGeom(gallery));
+
+    // Glowing twilight illumination ring strips
+    const glow = new THREE.TorusGeometry(r + 1.5, 2.2, 8, 72);
+    glow.rotateX(Math.PI / 2);
+    glow.translate(0, y, 0);
+    glowParts.push(normalizeGeom(glow));
+  }
+
+  // Radial hangar bay ribs connecting outer and inner saucer decks
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const strut = buildBox(12, 16, 130, Math.sin(a) * 225, 232, Math.cos(a) * 225, a);
+    hullParts.push(strut);
+  }
+
+  const hullMerged = mergeGeometries(hullParts, false);
+  const darkMerged = mergeGeometries(darkParts, false);
+  const glowMerged = mergeGeometries(glowParts, false);
+  hullParts.forEach((g) => g.dispose());
+  darkParts.forEach((g) => g.dispose());
+  glowParts.forEach((g) => g.dispose());
+
+  if (hullMerged) {
+    const m = new THREE.Mesh(hullMerged, hullMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (darkMerged) {
+    const m = new THREE.Mesh(darkMerged, darkAlloyMat);
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (glowMerged) {
+    const m = new THREE.Mesh(glowMerged, emissiveMat);
+    group.add(m);
+  }
+
+  group.position.set(0, 145, -1600);
+  group.name = 'Hero08_AuroraCitadel';
+  return group;
+}
+
+function buildBayTerraceCities(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
+  // #9 Cloud Sea Bay: cliff-top terraced colonnade city + shoreline classical palace
+  const group = new THREE.Group();
+  const stoneParts: THREE.BufferGeometry[] = [];
+  const roofParts: THREE.BufferGeometry[] = [];
+
+  // Upper cliff overhang terrace city (y ~ 188m)
+  for (let i = -5; i <= 5; i++) {
+    const lx = i * 28;
+    const lz = Math.sin(i * 0.45) * 18;
+    stoneParts.push(buildBox(24, 16 + (Math.abs(i) % 3) * 6, 18, lx, 196, lz));
+    if (i % 2 === 0) {
+      roofParts.push(buildDome(8.5, lx, 206 + (Math.abs(i) % 3) * 6, lz));
+    }
+  }
+
+  // Lower bay shore citadel (y ~ 6m)
+  stoneParts.push(buildBox(74, 14, 24, 130, 12, 90));
+  roofParts.push(buildDome(11, 108, 19, 90), buildDome(9, 152, 19, 90));
+
+  const stoneMerged = mergeGeometries(stoneParts, false);
+  const roofMerged = mergeGeometries(roofParts, false);
+  stoneParts.forEach((g) => g.dispose());
+  roofParts.forEach((g) => g.dispose());
+
+  if (stoneMerged) {
+    const m = new THREE.Mesh(stoneMerged, marbleMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (roofMerged) {
+    const m = new THREE.Mesh(roofMerged, roofMat);
+    m.castShadow = true;
+    group.add(m);
+  }
+
+  group.position.set(-2060, 0, -420);
+  group.name = 'Hero09_BayTerraceCity';
+  return group;
+}
+
+function buildValleyCastle(marbleMat: THREE.Material, roofMat: THREE.Material): THREE.Group {
+  // #10 Ribbed River Valley: sunlit white valley castle nestled beside the river
+  const group = new THREE.Group();
+  const stoneParts: THREE.BufferGeometry[] = [];
+  const roofParts: THREE.BufferGeometry[] = [];
+
+  stoneParts.push(buildBox(36, 16, 28, 0, 8, 0));
+  stoneParts.push(buildCyl(5.5, 6.2, 34, 10, -14, 17, -10));
+  stoneParts.push(buildCyl(5.5, 6.2, 30, 10, 15, 15, 10));
+  stoneParts.push(buildCyl(7, 8, 42, 12, 0, 21, 0));
+  roofParts.push(buildCyl(0.5, 6.5, 16, 10, -14, 41, -10));
+  roofParts.push(buildCyl(0.5, 6.5, 14, 10, 15, 36, 10));
+  roofParts.push(buildCyl(0.6, 8.2, 20, 12, 0, 51, 0));
+
+  const sM = mergeGeometries(stoneParts, false);
+  const rM = mergeGeometries(roofParts, false);
+  stoneParts.forEach((g) => g.dispose());
+  roofParts.forEach((g) => g.dispose());
+
+  if (sM) {
+    const m = new THREE.Mesh(sM, marbleMat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+  }
+  if (rM) {
+    const m = new THREE.Mesh(rM, roofMat);
+    m.castShadow = true;
+    group.add(m);
+  }
+
+  const y = getTerrainHeight(-45, -535);
+  group.position.set(-45, y - 1, -535);
+  group.name = 'Hero10_ValleyCastle';
+  return group;
+}
+
+export async function createAllHeroArchitecture(registry: AssetRegistry): Promise<{
+  group: THREE.Group;
+  updateEmissive: (skyPhase: number) => void;
+}> {
+  const group = new THREE.Group();
+  group.name = 'AuroraHeroArchitecture';
+
+  const marbleMat = new THREE.MeshStandardMaterial({
+    color: 0xedeae1,
+    roughness: 0.72,
+    metalness: 0.04,
+  });
+
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: 0xc8c3b6,
+    roughness: 0.65,
+    metalness: 0.08,
+  });
+
+  const citadelHullMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f6f8,
+    roughness: 0.36,
+    metalness: 0.22,
+  });
+
+  const darkAlloyMat = new THREE.MeshStandardMaterial({
+    color: 0x26323e,
+    roughness: 0.42,
+    metalness: 0.55,
+  });
+
+  const citadelEmissiveMat = new THREE.MeshStandardMaterial({
+    color: 0xd8f8ff,
+    emissive: new THREE.Color(0x56f0da),
+    emissiveIntensity: 0.35,
+    roughness: 0.2,
+  });
+
+  const [palace, cloudgate, village, citadel, bayCity, castle] = await Promise.all([
+    registry.loadHeroModel('palace_classical', () => buildClassicalPalace(marbleMat, roofMat)),
+    registry.loadHeroModel('cloudgate_temple', () => buildCloudgateTemple(marbleMat, roofMat)),
+    registry.loadHeroModel('village_cluster', () => buildTitanVillage(marbleMat, roofMat)),
+    registry.loadHeroModel('citadel_ring', () =>
+      buildAuroraCitadel(citadelHullMat, darkAlloyMat, citadelEmissiveMat)
+    ),
+    registry.loadHeroModel('bay_terrace_city', () => buildBayTerraceCities(marbleMat, roofMat)),
+    registry.loadHeroModel('valley_castle', () => buildValleyCastle(marbleMat, roofMat)),
+  ]);
+
+  group.add(palace, cloudgate, village, citadel, bayCity, castle);
+
+  const updateEmissive = (skyPhase: number) => {
+    // Subtly brightens Aurora Citadel window rings from crisp daylight into glowing emerald-cyan beacon at twilight
+    const t = Math.min(Math.max((skyPhase - 0.35) / 0.65, 0), 1);
+    citadelEmissiveMat.emissiveIntensity = 0.25 + t * 2.8;
+  };
+
+  return { group, updateEmissive };
+}
