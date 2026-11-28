@@ -1,0 +1,31 @@
+{
+  "textures": {
+    "rock": {
+      "albedo": "assets/textures/rock_albedo.jpg",
+      "normal": "assets/textures/rock_normal.jpg",
+      "roughness": "assets/textures/rock_roughness.jpg"
+    },
+    "grass": {
+      "albedo": "assets/textures/grass_albedo.jpg",
+      "normal": "assets/textures/grass_normal.jpg",
+      "roughness": "assets/textures/grass_roughness.jpg"
+    },
+    "snow": {
+      "albedo": "assets/textures/snow_albedo.jpg",
+      "normal": "assets/textures/snow_normal.jpg",
+      "roughness": "assets/textures/snow_roughness.jpg"
+    },
+    "waterNormal": "assets/textures/water_normal.jpg"
+  },
+  "models": {
+    "palace_classical": null,
+    "citadel_ring": null,
+    "village_cluster": null,
+    "valley_castle": null,
+    "tree_canopy": null,
+    "tree_pine": null,
+    "starship_scout": null,
+    "starship_cruiser": null,
+    "starship_carrier": null
+  }
+}
