@@ -28,3 +28,14 @@ npm install
 npm test
 npm run dev
 ```
+
+## Credits & Visual Inspiration
+
+- **Visual Concept & World Design Inspiration:** **[@maxvoao](https://www.instagram.com/maxvoao/)** on Instagram — *"How to build this world..."* (11-slide concept art series). Full slide-to-landmark mapping and asset attributions are listed in [CREDITS.md](./CREDITS.md).
+- **CC0 3D & PBR Assets:** [Poly Haven](https://polyhaven.com/) (CC0 1.0 Public Domain) and [Three.js](https://threejs.org/) `waternormals.jpg` (MIT).
+
+## License
+
+Source code, shaders, and pipeline scripts in this repository are licensed under the [MIT License](./LICENSE).
+
+Third-party scanned PBR textures and boulders from Poly Haven retain their **CC0 1.0** public domain dedication. Original concept artwork and reference images under `docs/references/` belong to **@maxvoao** (`https://www.instagram.com/maxvoao/`), are excluded from the MIT License, and remain the property of their creator.

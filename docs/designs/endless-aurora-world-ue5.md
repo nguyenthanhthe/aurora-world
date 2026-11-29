@@ -3,6 +3,7 @@
 * **Author:** nguyenthanhthe
 * **Status:** Approved
 * **Date:** 2026-11-29
+* **Visual Concept Inspiration:** `@maxvoao` on Instagram (`https://www.instagram.com/maxvoao/` — *"How to build this world..."*)
 * **Target Workspace & UE Project:** `d:\Project\aurora-world` (pipeline scripts, docs, preserved V2 WebGPU app) + `E:\UnrealProjects\AuroraWorldUE5 5.8\AuroraWorldUE5.uproject` (Unreal Engine 5.8.4)
 
 --------------------------------------------------------------------------------

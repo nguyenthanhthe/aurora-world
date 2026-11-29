@@ -96,6 +96,9 @@ export class AuroraHud {
         <div class="keybinds-note">
           WASD Move · Mouse Look · F Walk/Fly · Scroll Speed · 1–9/0/- Vistas · H Cinema Mode · P Snapshot
         </div>
+        <div class="drawer-credit" data-credit>
+          Concept inspiration: <a href="https://www.instagram.com/maxvoao/" target="_blank" rel="noopener noreferrer">@maxvoao</a> (Instagram) · Code: MIT License · PBR: Poly Haven (CC0)
+        </div>
       </aside>
     `;
 

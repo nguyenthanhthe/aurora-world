@@ -457,3 +457,30 @@ canvas {
   line-height: 1.5;
   color: var(--text-muted);
 }
+
+.loading-credit {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  pointer-events: auto;
+}
+
+.drawer-credit {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.67rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  pointer-events: auto;
+}
+
+.loading-credit a,
+.drawer-credit a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.loading-credit a:hover,
+.drawer-credit a:hover {
+  text-decoration: underline;
+}

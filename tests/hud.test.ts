@@ -310,4 +310,20 @@ describe('AuroraHud', () => {
     expect(clearSpy).toHaveBeenCalled();
     expect(root.removed).toBe(true);
   });
+
+  it('renders Instagram author attribution and MIT license notice in drawer credit', () => {
+    const parent = new FakeElement('div');
+    const hud = new AuroraHud(parent as unknown as HTMLElement, 'high', makeCallbacks());
+    const root = parent.children[0];
+    const drawerEl = root.querySelector('[data-drawer]')!;
+    const creditEl = root.querySelector('[data-credit]')!;
+
+    expect(drawerEl).not.toBeNull();
+    expect(creditEl).not.toBeNull();
+    expect(root.innerHTML).toContain('https://www.instagram.com/maxvoao/');
+    expect(root.innerHTML).toContain('@maxvoao');
+    expect(root.innerHTML).toContain('MIT License');
+
+    hud.dispose();
+  });
 });

@@ -1,0 +1,42 @@
+MIT License
+
+Copyright (c) 2026 nguyenthanhthe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+THIRD-PARTY CONTENT & VISUAL CONCEPT NOTICE
+
+1. Visual Concept Inspiration (@maxvoao):
+   Original visual concepts, architectural/landscape compositions, and any
+   reference images under `docs/references/` are inspired by / created by
+   @maxvoao on Instagram (https://www.instagram.com/maxvoao/, series
+   "How to build this world..."). Those reference images and original concept
+   artworks are NOT licensed under the MIT License; all rights remain with
+   their respective creator.
+
+2. Poly Haven CC0 Assets:
+   Scanned PBR textures (`public/assets/textures/rock_*`, `grass_*`, `snow_*`)
+   and scanned 3D boulder meshes sourced from Poly Haven (https://polyhaven.com/)
+   are dedicated to the public domain under CC0 1.0 Universal (CC0 1.0).
+
+3. Three.js Water Normal Map:
+   `public/assets/textures/water_normal.jpg` (originating from mrdoob/three.js
+   `examples/textures/waternormals.jpg`) is governed by the Three.js MIT License.

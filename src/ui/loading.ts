@@ -16,6 +16,7 @@ export class LoadingOverlay {
       <div class="loading-sub" data-stage>Initializing WebGPU Engine</div>
       <div class="loading-bar-track"><div class="loading-bar-fill" data-bar></div></div>
       <button class="enter-world-btn" type="button" data-enter>ENTER WORLD</button>
+      <div class="loading-credit">Concept inspired by <a href="https://www.instagram.com/maxvoao/" target="_blank" rel="noopener noreferrer">@maxvoao</a> · MIT License</div>
     `;
 
     this.stageEl = this.root.querySelector('[data-stage]')!;
