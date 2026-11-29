@@ -28,6 +28,7 @@ import { getNearestWaterDistance } from './world/hydrology';
 import { AuroraSoundscape } from './audio/soundscape';
 import { LoadingOverlay } from './ui/loading';
 import { AuroraHud } from './ui/hud';
+import { bootstrapAuroraPassage } from './passage/PassageExperience';
 
 interface AuroraDebugBridge {
   getTelemetry: () => TelemetrySnapshot;
@@ -47,6 +48,15 @@ declare global {
 async function bootstrap(): Promise<void> {
   const root = document.getElementById('app')!;
   const params = new URLSearchParams(window.location.search);
+  const modeParam = (params.get('mode') ?? '').trim().toLowerCase();
+  const isLegacyAtlas =
+    modeParam === 'atlas' || (modeParam !== 'passage' && params.has('vista'));
+
+  if (!isLegacyAtlas) {
+    await bootstrapAuroraPassage(root, params);
+    return;
+  }
+
   const forceWebGL = params.get('forceWebGL') === '1';
   const initialQuality = (params.get('quality') as QualityPreset | null) ?? 'high';
   const qualityPreset: QualityPreset =

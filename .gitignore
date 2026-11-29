@@ -6,4 +6,5 @@ dist/
 Thumbs.db
 __pycache__/
 *.pyc
+scripts/v3/.polyhaven_cache/
 

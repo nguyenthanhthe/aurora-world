@@ -83,6 +83,7 @@ export async function createAuroraRenderer(
 
   const renderer = new THREE.WebGPURenderer({
     antialias: true,
+    powerPreference: 'high-performance',
     forceWebGL: Boolean(options.forceWebGL),
     reversedDepthBuffer: preferReversed && !options.forceWebGL,
   });

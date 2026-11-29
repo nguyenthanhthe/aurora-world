@@ -1,0 +1,35 @@
+{
+  "version": "3.1.0",
+  "license": "CC0-1.0 / Procedural Blender 5.3",
+  "hdris": {
+    "misty": "assets/v3/hdri/overcast_passage.hdr",
+    "alpine": "assets/v3/hdri/alpine_noon.hdr",
+    "golden": "assets/v3/hdri/golden_karst.hdr",
+    "aurora": "assets/v3/hdri/aurora_night.hdr"
+  },
+  "textures": {
+    "basalt": {
+      "albedo": "assets/v3/textures/basalt_diff.webp",
+      "normal": "assets/v3/textures/basalt_nor.webp",
+      "arm": "assets/v3/textures/basalt_arm.webp"
+    },
+    "karst": {
+      "albedo": "assets/v3/textures/karst_diff.webp",
+      "normal": "assets/v3/textures/karst_nor.webp",
+      "arm": "assets/v3/textures/karst_arm.webp"
+    },
+    "moss": {
+      "albedo": "assets/v3/textures/moss_diff.webp",
+      "normal": "assets/v3/textures/moss_nor.webp",
+      "arm": "assets/v3/textures/moss_arm.webp"
+    },
+    "waterNormal": "assets/textures/water_normal.jpg"
+  },
+  "models": {
+    "canyonLeft": "assets/v3/models/passage_canyon_left.glb",
+    "canyonRight": "assets/v3/models/passage_canyon_right.glb",
+    "headlands": "assets/v3/models/passage_headlands.glb",
+    "vessel": "assets/v3/models/aurora_vessel.glb",
+    "shoreRocks": "assets/v3/models/shore_rocks.glb"
+  }
+}
