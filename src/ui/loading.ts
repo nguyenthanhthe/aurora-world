@@ -26,7 +26,8 @@ export class LoadingOverlay {
 
   setStage(label: string, progress01: number): void {
     this.stageEl.textContent = label;
-    const pct = Math.round(Math.min(Math.max(progress01, 0), 1) * 100);
+    const safeProgress = Number.isNaN(progress01) ? 0 : Math.min(Math.max(progress01, 0), 1);
+    const pct = Math.round(safeProgress * 100);
     this.barEl.style.width = `${pct}%`;
   }
 

@@ -13,9 +13,13 @@ import {
   createTerrainNodeMaterial,
 } from './materials/terrainMaterial';
 import { createBasinTerrainGroup } from './geometry/terrainMesh';
-import { createAllMegastructures } from './geometry/megastructures';
+import {
+  createAllMegastructures,
+  upgradeMegastructuresWithRegistry,
+} from './geometry/megastructures';
 import { createAllHeroArchitecture } from './geometry/architecture';
 import { createHydrologyWaterSystem } from './geometry/water';
+import { createBoulderSystem } from './ecosystems/boulders';
 import { createMeadowSystem } from './ecosystems/grass';
 import { createForestSystem } from './ecosystems/trees';
 import { createStarshipFleet } from './starships/fleet';
@@ -72,9 +76,12 @@ async function bootstrap(): Promise<void> {
   loading.setStage('Loading CC0 PBR Textures & Manifest', 0.22);
   const registry = new AssetRegistry();
   await registry.loadManifest('assets/manifest.json');
-  const pbrMaps = await registry.loadPbrTextures((ratio) => {
-    loading.setStage('Loading CC0 PBR Textures', 0.22 + ratio * 0.22);
-  });
+  const [pbrMaps, cloudAtlas] = await Promise.all([
+    registry.loadPbrTextures((ratio) => {
+      loading.setStage('Loading CC0 PBR Textures', 0.22 + ratio * 0.22);
+    }),
+    registry.loadCloudAtlasTextures(),
+  ]);
 
   loading.setStage('Sculpting 6 km Terrain & 11 Megastructures', 0.48);
   const terrainMat = createTerrainNodeMaterial(pbrMaps);
@@ -86,13 +93,18 @@ async function bootstrap(): Promise<void> {
   scene.add(terrainGroup, megastructures.group);
 
   loading.setStage('Constructing Landmarks, Water & Ecosystems', 0.65);
-  const [architecture, forest, fleet] = await Promise.all([
+  const [architecture, forest, fleet, boulders] = await Promise.all([
     createAllHeroArchitecture(registry),
     createForestSystem(registry),
     createStarshipFleet(registry),
+    createBoulderSystem(registry),
+    upgradeMegastructuresWithRegistry(megastructures, registry),
   ]);
+  forest.populateCliffCanopy(megastructures);
   const water = createHydrologyWaterSystem(pbrMaps.waterNormal);
-  const meadow = createMeadowSystem(qualityPreset);
+  const meadow = createMeadowSystem(qualityPreset, {
+    grassAlbedoTex: pbrMaps.grass.albedo,
+  });
   const auroraCurtains = createAuroraCurtains();
 
   scene.add(
@@ -100,13 +112,14 @@ async function bootstrap(): Promise<void> {
     water.group,
     meadow.group,
     forest.group,
+    boulders.group,
     fleet.group,
     auroraCurtains.group
   );
 
   loading.setStage('Warming Atmosphere & Volumetric Clouds', 0.82);
   const atmosphere = createAtmosphereRig(renderer, scene, sunLight);
-  const clouds = createVolumetricCloudSystem(qualityPreset);
+  const clouds = createVolumetricCloudSystem(qualityPreset, cloudAtlas);
   scene.add(clouds.formationsGroup);
 
   const pipeline = createAuroraPipeline(
@@ -119,8 +132,11 @@ async function bootstrap(): Promise<void> {
   );
 
   const explorer = new ExplorerController(camera);
-  if (initialVista >= 1 && initialVista <= 11) {
-    explorer.snapToVista(initialVista as LandmarkId);
+  const safeInitialVista = (
+    Number.isInteger(initialVista) && initialVista >= 1 && initialVista <= 11 ? initialVista : 1
+  ) as LandmarkId;
+  if (safeInitialVista !== 1) {
+    explorer.snapToVista(safeInitialVista);
   }
   const startSky = Number.isFinite(initialSky) ? Math.min(Math.max(initialSky, 0), 1) : 0;
   atmosphere.setSkyPhase(startSky);
@@ -140,6 +156,7 @@ async function bootstrap(): Promise<void> {
   pipeline.render();
 
   let activeQuality: QualityPreset = qualityPreset;
+  let pendingQuality: QualityPreset | null = null;
   let autoCycleSky = false;
   let photoFrozen = false;
   let worldEntered = false;
@@ -172,12 +189,22 @@ async function bootstrap(): Promise<void> {
     hud.syncSkyPhase(phase);
   };
 
-  const applyQuality = (preset: QualityPreset) => {
+  const applyQualityNow = (preset: QualityPreset) => {
+    if (!(preset in QUALITY_PRESETS)) return;
     activeQuality = preset;
+    dynamicScale = Math.min(dynamicScale, QUALITY_PRESETS[preset].pixelRatioCap);
     rendererCtx.setQuality(preset);
+    rendererCtx.setDynamicPixelRatio(dynamicScale);
     clouds.setQuality(preset);
     meadow.setQuality(preset);
     pipeline.setQuality(preset);
+    hud.setActivePreset(preset);
+  };
+
+  const applyQuality = (preset: QualityPreset) => {
+    if (!(preset in QUALITY_PRESETS)) return;
+    activeQuality = preset;
+    pendingQuality = preset;
     hud.setActivePreset(preset);
   };
 
@@ -229,7 +256,7 @@ async function bootstrap(): Promise<void> {
     exposureFade = 0.01;
     loading.fadeOut();
     void soundscape.unlock();
-    hud.showLandmarkToast((initialVista >= 1 && initialVista <= 11 ? initialVista : 1) as LandmarkId);
+    hud.showLandmarkToast(safeInitialVista);
     if (!autoEnter) {
       requestLock();
     }
@@ -353,6 +380,7 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('resize', () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    if (w <= 0 || h <= 0) return;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     rendererCtx.resize(w, h);
@@ -406,19 +434,27 @@ async function bootstrap(): Promise<void> {
   };
 
   renderer.setAnimationLoop(() => {
+    if (pendingQuality !== null) {
+      const nextPreset = pendingQuality;
+      pendingQuality = null;
+      applyQualityNow(nextPreset);
+    }
+
     const now = performance.now();
     const rawDt = (now - lastNow) / 1000;
     lastNow = now;
     const dt = Math.min(Math.max(rawDt, 0.0001), 0.05);
-    smoothedFrameMs = smoothedFrameMs * 0.9 + rawDt * 1000 * 0.1;
-
-    // Gentle Adaptive Pixel Ratio Governor prevents sustained frame drops on integrated GPUs
-    adaptCooldown += rawDt;
+    // Skip single-frame synchronous pause outliers (> 250ms, e.g. PMREM rebuild / screenshot)
+    // while keeping 0.025s..0.25s slow frames accurately reflected in smoothedFrameMs.
+    if (rawDt > 0 && rawDt <= 0.25) {
+      smoothedFrameMs = smoothedFrameMs * 0.9 + rawDt * 1000 * 0.1;
+      adaptCooldown += rawDt;
+    }
     if (adaptCooldown > 1.5) {
       adaptCooldown = 0;
       const presetCap = QUALITY_PRESETS[activeQuality].pixelRatioCap;
-      if (smoothedFrameMs > 28 && dynamicScale > 0.72) {
-        dynamicScale = Math.max(0.7, dynamicScale - 0.12);
+      if (smoothedFrameMs > 21.5 && dynamicScale > 0.72) {
+        dynamicScale = Math.max(0.72, dynamicScale - 0.12);
         rendererCtx.setDynamicPixelRatio(dynamicScale);
       } else if (smoothedFrameMs < 14 && dynamicScale < presetCap) {
         dynamicScale = Math.min(presetCap, dynamicScale + 0.08);
@@ -452,7 +488,7 @@ async function bootstrap(): Promise<void> {
     clouds.update(camera, simTime, sunDir, skyPhase);
     water.update(simTime, sunDir, skyPhase);
     meadow.update(camera.position, simTime);
-    forest.update(simTime);
+    forest.update(simTime, camera.position);
     auroraCurtains.update(simTime, skyPhase);
     pipeline.update(camera);
 
@@ -491,9 +527,34 @@ async function bootstrap(): Promise<void> {
   });
   window.addEventListener('pagehide', () => {
     renderer.setAnimationLoop(null);
+    terrainGroup.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) mesh.geometry?.dispose();
+    });
+    terrainMat.dispose();
+    limestoneMat.dispose();
+    horizonMat.dispose();
+    for (const set of [pbrMaps.rock, pbrMaps.grass, pbrMaps.snow]) {
+      set.albedo.dispose();
+      set.normal.dispose();
+      set.roughness.dispose();
+    }
+    pbrMaps.waterNormal.dispose();
+    architecture.dispose();
+    fleet.dispose();
+    auroraCurtains.dispose();
+    hud.dispose();
+    forest.dispose();
+    meadow.dispose();
+    megastructures.dispose();
+    boulders.dispose();
+    water.dispose();
     pipeline.dispose();
     atmosphere.dispose();
-    clouds.noise3DTexture.dispose();
+    clouds.dispose();
+    cloudAtlas.lightA.dispose();
+    cloudAtlas.lightB.dispose();
+    cloudAtlas.alphaThickness.dispose();
     soundscape.dispose();
     rendererCtx.dispose();
   });

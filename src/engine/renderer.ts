@@ -21,7 +21,7 @@ export const QUALITY_PRESETS: Record<QualityPreset, QualityConfig> = {
     pixelRatioCap: 1.0,
     shadowMapSize: 1024,
     shadowCascades: 2,
-    shadowMaxFar: 1200,
+    shadowMaxFar: 1450,
     cloudSteps: 12,
     cloudResolutionScale: 0.5,
     grassCount: 72000,
@@ -46,6 +46,10 @@ export const QUALITY_PRESETS: Record<QualityPreset, QualityConfig> = {
 
 export function shouldEnableWebGPUCompute(isWebGPUBackend: boolean): boolean {
   return isWebGPUBackend === true;
+}
+
+export function shouldResizeShadowMap(currentSize: number, nextSize: number): boolean {
+  return currentSize !== nextSize;
 }
 
 export function resolveDepthBufferMode(
@@ -103,8 +107,8 @@ export async function createAuroraRenderer(
   sunLight.shadow.mapSize.set(cfg.shadowMapSize, cfg.shadowMapSize);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 3200;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.55;
+  sunLight.shadow.bias = -0.00028;
+  sunLight.shadow.normalBias = 0.18;
 
   const csmShadowNode = new CSMShadowNode(sunLight, {
     cascades: cfg.shadowCascades,
@@ -112,20 +116,28 @@ export async function createAuroraRenderer(
     mode: 'practical',
     lightMargin: 280,
   });
+  csmShadowNode.fade = true;
   sunLight.shadow.shadowNode = csmShadowNode;
+
+  let activePreset: QualityPreset = initialPreset;
 
   const setQuality = (preset: QualityPreset) => {
     const next = QUALITY_PRESETS[preset];
+    if (!next) return;
     activeCap = next.pixelRatioCap;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeCap));
-    sunLight.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
-    // Propagate updated shadow map resolution to cloned CSM cascade lights as well
-    const csmLights = (csmShadowNode as unknown as { lights?: THREE.DirectionalLight[] }).lights;
-    if (Array.isArray(csmLights)) {
-      for (const cascadeLight of csmLights) {
-        cascadeLight.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
-        cascadeLight.shadow.map?.dispose();
-        cascadeLight.shadow.map = null;
+    if (preset === activePreset) return;
+    activePreset = preset;
+
+    if (shouldResizeShadowMap(sunLight.shadow.mapSize.x, next.shadowMapSize)) {
+      sunLight.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
+      const csmLights = (csmShadowNode as unknown as { lights?: THREE.DirectionalLight[] }).lights;
+      if (Array.isArray(csmLights)) {
+        for (const cascadeLight of csmLights) {
+          if (shouldResizeShadowMap(cascadeLight.shadow.mapSize.x, next.shadowMapSize)) {
+            cascadeLight.shadow.mapSize.set(next.shadowMapSize, next.shadowMapSize);
+          }
+        }
       }
     }
     csmShadowNode.maxFar = next.shadowMaxFar;
@@ -135,11 +147,13 @@ export async function createAuroraRenderer(
   };
 
   const setDynamicPixelRatio = (scale: number) => {
-    const clamped = Math.min(Math.max(scale, 0.65), activeCap);
+    const safeScale = Number.isFinite(scale) ? scale : activeCap;
+    const clamped = Math.min(Math.max(safeScale, 0.65), activeCap);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, clamped));
   };
 
   const resize = (width: number, height: number) => {
+    if (width <= 0 || height <= 0) return;
     renderer.setSize(width, height);
     if ((csmShadowNode as unknown as { camera?: THREE.Camera }).camera) {
       csmShadowNode.updateFrustums();

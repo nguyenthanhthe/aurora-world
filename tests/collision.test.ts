@@ -53,4 +53,58 @@ describe('Aurora World collision and soft boundary physics', () => {
     expect(Math.hypot(res.pos[0], res.pos[2])).toBeLessThanOrEqual(2995);
     expect(res.velocity[0]).toBeLessThan(180);
   });
+
+  it('enforces all 5 STRUCTURE_BLOCKERS in both Walk Mode and Free Flight', () => {
+    expect(STRUCTURE_BLOCKERS).toHaveLength(5);
+    for (const b of STRUCTURE_BLOCKERS) {
+      const midY = (b.minY + b.maxY) * 0.5;
+      const walkRes = resolveWalkMove(
+        [b.x + b.radius + 5, midY, b.z],
+        [b.x, b.z],
+        0,
+        0.016
+      );
+      const walkDist = Math.hypot(walkRes.pos[0] - b.x, walkRes.pos[2] - b.z);
+      expect(walkDist, `walk blocker ${b.id}`).toBeGreaterThanOrEqual(b.radius + 1.1);
+
+      const flightRes = resolveFlightMove(
+        [b.x + b.radius + 8, midY, b.z],
+        [-400, 0, 0],
+        0.05
+      );
+      const flightDist = Math.hypot(flightRes.pos[0] - b.x, flightRes.pos[2] - b.z);
+      expect(flightDist, `flight blocker ${b.id}`).toBeGreaterThanOrEqual(b.radius + 3.9);
+    }
+  });
+
+  it('guards NaN dt inputs in resolveWalkMove and resolveFlightMove', () => {
+    const startY = getTerrainHeight(0, 2650) + EYE_HEIGHT;
+    const walkRes = resolveWalkMove([0, startY, 2650], [0, 2648], 0, NaN);
+    expect(walkRes.pos.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(walkRes.verticalVel)).toBe(true);
+
+    const flightRes = resolveFlightMove([0, 100, 0], [50, 0, 0], NaN);
+    expect(flightRes.pos).toEqual([0, 100, 0]);
+    expect(flightRes.velocity.every(Number.isFinite)).toBe(true);
+  });
+
+  it('sanitizes NaN/Infinity vector components in resolveWalkMove and resolveFlightMove', () => {
+    const startY = getTerrainHeight(0, 2650) + EYE_HEIGHT;
+
+    const walkNanDesired = resolveWalkMove([0, startY, 2650], [NaN, Infinity], NaN, 0.016);
+    expect(walkNanDesired.pos.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(walkNanDesired.verticalVel)).toBe(true);
+
+    const walkNanPrev = resolveWalkMove([NaN, Infinity, -Infinity], [0, 2648], 0, 0.016);
+    expect(walkNanPrev.pos.every(Number.isFinite)).toBe(true);
+    expect(Number.isFinite(walkNanPrev.verticalVel)).toBe(true);
+
+    const flightNanVel = resolveFlightMove([0, 100, 0], [NaN, Infinity, -Infinity], 0.016);
+    expect(flightNanVel.pos.every(Number.isFinite)).toBe(true);
+    expect(flightNanVel.velocity.every(Number.isFinite)).toBe(true);
+
+    const flightNanPrev = resolveFlightMove([NaN, -Infinity, Infinity], [10, 0, -10], 0.016);
+    expect(flightNanPrev.pos.every(Number.isFinite)).toBe(true);
+    expect(flightNanPrev.velocity.every(Number.isFinite)).toBe(true);
+  });
 });

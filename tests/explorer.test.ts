@@ -70,4 +70,56 @@ describe('Aurora World first-person ExplorerController', () => {
     const ground = getTerrainHeight(camera.position.x, camera.position.z);
     expect(camera.position.y).toBeGreaterThanOrEqual(ground + 2.5);
   });
+
+  it('guards NaN dt, NaN wheelDeltaY, and NaN lookDelta without corrupting camera state', () => {
+    const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.5, 28000);
+    const explorer = new ExplorerController(camera);
+    const beforeSpeed = explorer.flightSpeed;
+    expect(explorer.adjustFlightSpeed(NaN)).toBe(beforeSpeed);
+    expect(Number.isFinite(explorer.flightSpeed)).toBe(true);
+
+    explorer.setPointerLocked(true);
+    const step = explorer.update(NaN, {
+      ...IDLE_INPUT,
+      forward: true,
+      lookDeltaX: NaN,
+      lookDeltaY: NaN,
+    });
+    expect(Number.isFinite(camera.position.x)).toBe(true);
+    expect(Number.isFinite(camera.position.y)).toBe(true);
+    expect(Number.isFinite(camera.position.z)).toBe(true);
+    expect(Number.isFinite(step.bearingDeg)).toBe(true);
+  });
+
+  it('guards NaN/Infinity duration in warpToVista and rejects invalid setMode values', () => {
+    const vista2 = getLandmarkById(2);
+    for (const badDuration of [NaN, Infinity, -Infinity]) {
+      const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.5, 28000);
+      const explorer = new ExplorerController(camera);
+      explorer.warpToVista(2, badDuration);
+      for (let i = 0; i < 70; i++) {
+        explorer.update(0.016, IDLE_INPUT);
+      }
+      expect(Number.isFinite(camera.position.x)).toBe(true);
+      expect(Number.isFinite(camera.position.y)).toBe(true);
+      expect(Number.isFinite(camera.position.z)).toBe(true);
+      expect(Number.isFinite(camera.fov)).toBe(true);
+      expect(camera.position.x).toBeCloseTo(vista2.vistaPos[0], 0);
+      expect(camera.position.z).toBeCloseTo(vista2.vistaPos[2], 0);
+
+      // Confirm glide cleared cleanly and controller responds to subsequent movement
+      explorer.setMode('flight');
+      explorer.setPointerLocked(true);
+      const beforeX = camera.position.x;
+      explorer.update(0.05, { ...IDLE_INPUT, right: true });
+      expect(camera.position.x).not.toBe(beforeX);
+    }
+
+    const cam = new THREE.PerspectiveCamera(58, 16 / 9, 0.5, 28000);
+    const explorer = new ExplorerController(cam);
+    explorer.setMode('flight');
+    expect(explorer.mode).toBe('flight');
+    explorer.setMode('submarine' as never);
+    expect(explorer.mode).toBe('flight');
+  });
 });

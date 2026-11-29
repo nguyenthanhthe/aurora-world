@@ -15,19 +15,49 @@
       "normal": "assets/textures/snow_normal.jpg",
       "roughness": "assets/textures/snow_roughness.jpg"
     },
-    "waterNormal": "assets/textures/water_normal.jpg"
+    "waterNormal": "assets/textures/water_normal.jpg",
+    "cloudAtlas": {
+      "lightA": "assets/textures/cloud_atlas_light_a.webp",
+      "lightB": "assets/textures/cloud_atlas_light_b.webp",
+      "alphaThickness": "assets/textures/cloud_atlas_alpha.webp"
+    }
   },
   "models": {
-    "palace_classical": null,
-    "cloudgate_temple": null,
-    "citadel_ring": null,
-    "village_cluster": null,
-    "bay_terrace_city": null,
-    "valley_castle": null,
-    "tree_canopy": null,
-    "tree_pine": null,
-    "starship_scout": null,
-    "starship_cruiser": null,
-    "starship_carrier": null
+    "palace_classical": "assets/models/palace_classical.glb",
+    "cloudgate_temple": "assets/models/cloudgate_temple.glb",
+    "citadel_ring": "assets/models/citadel_ring.glb",
+    "village_cluster": "assets/models/village_cluster.glb",
+    "bay_terrace_city": "assets/models/bay_terrace_city.glb",
+    "valley_castle": "assets/models/valley_castle.glb",
+    "tree_canopy": "assets/models/tree_canopy.glb",
+    "tree_pine": "assets/models/tree_pine.glb",
+    "starship_scout": "assets/models/starship_scout.glb",
+    "starship_cruiser": "assets/models/starship_cruiser.glb",
+    "starship_carrier": "assets/models/starship_carrier.glb",
+    "cliff_rings": {
+      "genesis_ring_a": "assets/models/cliff_genesis_ring_a.glb",
+      "genesis_ring_b": "assets/models/cliff_genesis_ring_b.glb",
+      "cloudgate_amphitheater": "assets/models/cliff_cloudgate_amphitheater.glb",
+      "skywell_tiers": "assets/models/cliff_skywell_tiers.glb",
+      "titan_wall": "assets/models/cliff_titan_wall.glb",
+      "oculus_cavern": "assets/models/cliff_oculus_cavern.glb",
+      "horizon_ring": "assets/models/cliff_horizon_ring.glb",
+      "basalt_mesa": "assets/models/cliff_basalt_mesa.glb",
+      "spire_ridge": "assets/models/cliff_spire_ridge.glb",
+      "plateau_rim": "assets/models/cliff_plateau_rim.glb",
+      "bay_overhang": "assets/models/cliff_bay_overhang.glb",
+      "valley_rib": "assets/models/cliff_valley_rib.glb",
+      "window_monolith": "assets/models/cliff_window_monolith.glb"
+    },
+    "boulders": [
+      "assets/models/boulder_01.glb",
+      "assets/models/boulder_moss_01.glb",
+      "assets/models/boulder_moss_02.glb",
+      "assets/models/boulder_outcrop_01.glb",
+      "assets/models/boulder_slate_01.glb",
+      "assets/models/boulder_basalt_01.glb"
+    ],
+    "tree_cliff_canopy": "assets/models/tree_cliff_canopy.glb",
+    "tree_shrub": "assets/models/tree_shrub.glb"
   }
 }

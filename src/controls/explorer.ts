@@ -113,6 +113,8 @@ export class ExplorerController {
       landmark.vistaTarget
     );
 
+    const safeDuration = Number.isFinite(duration) ? Math.max(duration, 0.05) : 1.0;
+
     this.glide = {
       startPos: this.camera.position.clone(),
       endPos,
@@ -123,13 +125,14 @@ export class ExplorerController {
       targetYaw: yaw,
       targetPitch: pitch,
       elapsed: 0,
-      duration: Math.max(duration, 0.05),
+      duration: safeDuration,
     };
     this.flightVel.set(0, 0, 0);
     this.verticalVel = 0;
   }
 
   setMode(mode: MovementMode): void {
+    if (mode !== 'walk' && mode !== 'flight') return;
     if (this.mode === mode) return;
     this.mode = mode;
     this.verticalVel = 0;
@@ -150,6 +153,7 @@ export class ExplorerController {
   }
 
   adjustFlightSpeed(wheelDeltaY: number): number {
+    if (!Number.isFinite(wheelDeltaY) || wheelDeltaY === 0) return this.flightSpeed;
     // Scroll up (negative deltaY) increases cruise speed smoothly
     const factor = wheelDeltaY < 0 ? 1.18 : 1 / 1.18;
     const steps = Math.min(Math.max(Math.abs(wheelDeltaY) / 100, 1), 22);
@@ -170,7 +174,7 @@ export class ExplorerController {
   }
 
   update(dtInput: number, input: InputState): ExplorerStepResult {
-    const dt = Math.min(Math.max(dtInput, 0), MAX_PHYSICS_DT);
+    const dt = Number.isFinite(dtInput) ? Math.min(Math.max(dtInput, 0), MAX_PHYSICS_DT) : 0;
 
     // Handle active smooth 1.0s Vista glide
     if (this.glide) {
@@ -198,8 +202,10 @@ export class ExplorerController {
     // Apply mouse look strictly when Pointer Lock is active
     let yawTurnRate = 0;
     if (this.isPointerLocked) {
-      const dyaw = -input.lookDeltaX * LOOK_SENSITIVITY;
-      const dpitch = -input.lookDeltaY * LOOK_SENSITIVITY;
+      const lookX = Number.isFinite(input.lookDeltaX) ? input.lookDeltaX : 0;
+      const lookY = Number.isFinite(input.lookDeltaY) ? input.lookDeltaY : 0;
+      const dyaw = -lookX * LOOK_SENSITIVITY;
+      const dpitch = -lookY * LOOK_SENSITIVITY;
       this.yaw += dyaw;
       this.pitch = THREE.MathUtils.clamp(this.pitch + dpitch, -1.48, 1.48);
       yawTurnRate = dt > 0 ? dyaw / dt : 0;

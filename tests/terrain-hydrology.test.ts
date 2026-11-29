@@ -71,4 +71,16 @@ describe('Aurora World hydrology and terrain heightfield', () => {
       expect(clearance, `Vista #${landmark.id} (${landmark.name}) clearance`).toBeLessThanOrEqual(14);
     }
   });
+
+  it('handles NaN inputs safely in sampleRiverSpine, getTerrainHeight, getTerrainNormal, and getTerrainWetness', () => {
+    expect(() => sampleRiverSpine(RIVER_SPINES[0], NaN)).not.toThrow();
+    const nanSample = sampleRiverSpine(RIVER_SPINES[0], NaN);
+    expect(nanSample.pos.every(Number.isFinite)).toBe(true);
+    expect(nanSample.tangent.every(Number.isFinite)).toBe(true);
+
+    expect(Number.isFinite(getTerrainHeight(NaN, 0))).toBe(true);
+    expect(Number.isFinite(getTerrainHeight(0, NaN))).toBe(true);
+    expect(getTerrainNormal(NaN, 0)).toEqual([0, 1, 0]);
+    expect(getTerrainWetness(NaN, 0)).toBe(0);
+  });
 });

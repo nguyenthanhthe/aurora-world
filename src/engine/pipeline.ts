@@ -98,21 +98,21 @@ export function createAuroraPipeline(
       // Gate terrain vs SkyMesh dome (~25km) in linear world distance so distant 2-15km landmarks keep true aerial perspective
       const isTerrain = float(1.0).sub(smoothstep(22500.0, 26800.0, dist));
 
-      // Clear foreground up to 340m, smooth atmospheric depth layering across 0.4km -> 15km
-      const hazeDist = dist.sub(340.0).max(0.0);
+      // Clear foreground up to 900m, crisp cobalt alpine atmospheric depth layering across 0.9km -> 15km
+      const hazeDist = dist.sub(900.0).max(0.0);
       const heightDensity = float(1.0)
         .sub(smoothstep(0.0, 1200.0, worldPos.y.max(0.0)))
         .mul(0.65)
         .add(0.35);
-      const opticalDepth = hazeDist.mul(0.000115).mul(heightDensity);
+      const opticalDepth = hazeDist.mul(0.000048).mul(heightDensity);
       const fogAmount = float(1.0)
         .sub(opticalDepth.negate().exp())
-        .clamp(0.0, 0.68)
+        .clamp(0.0, 0.36)
         .mul(isTerrain);
 
       const sunDot = rayDir.dot(uSunDir).max(0.0);
-      const mieGlow = sunDot.pow(8.0).mul(0.45);
-      const fogTint = mix(uHazeColor, uSunGlowColor, mieGlow.clamp(0.0, 0.8));
+      const mieGlow = sunDot.pow(12.0).mul(0.14);
+      const fogTint = mix(uHazeColor, uSunGlowColor, mieGlow.clamp(0.0, 0.45));
 
       let result = mix(baseCol, fogTint, fogAmount);
 
@@ -151,7 +151,7 @@ export function createAuroraPipeline(
 
     // Single selective HDR Bloom pass (lights up starship thrusters, aurora ribbons, citadel rings, sunlit clouds with half the GPU passes!)
     if (cfg.bloomEnabled) {
-      const sceneBloom = bloom(finalNode as never, 0.24, 0.4, 1.25);
+      const sceneBloom = bloom(finalNode as never, 0.16, 0.4, 1.55);
       activeDisposableNodes.push(sceneBloom as unknown as { dispose?: () => void });
       finalNode = (finalNode as ReturnType<typeof vec4>).add(sceneBloom);
 
@@ -211,7 +211,7 @@ export function createAuroraPipeline(
     },
     update,
     setQuality: (preset: QualityPreset) => {
-      if (preset === activePreset) return;
+      if (!(preset in QUALITY_PRESETS) || preset === activePreset) return;
       activePreset = preset;
       rebuildGraph();
     },
@@ -220,7 +220,7 @@ export function createAuroraPipeline(
       rebuildGraph();
     },
     setExposureFade: (fade: number) => {
-      uExposureFade.value = Math.min(Math.max(fade, 0), 1);
+      uExposureFade.value = Number.isNaN(fade) ? 0 : Math.min(Math.max(fade, 0), 1);
     },
     dispose: () => {
       disposeGraphNodes();

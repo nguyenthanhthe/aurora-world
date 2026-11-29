@@ -8,6 +8,7 @@ export interface SoundscapeMix {
 }
 
 function clamp01(v: number): number {
+  if (Number.isNaN(v)) return 0;
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
@@ -18,24 +19,31 @@ export function computeSoundscapeMix(
   nearestWaterDist: number,
   nearestShip: { distance: number; relativeSpeed: number }
 ): SoundscapeMix {
-  const altFactor = clamp01((altitude - 20) / 480);
-  const speedFactor = clamp01(speed / 240);
+  const safeAlt = Number.isFinite(altitude) ? altitude : 0;
+  const safeSpeed = Number.isFinite(speed) ? speed : 0;
+  const safeSky = Number.isNaN(skyPhase) ? 0 : skyPhase;
+  const safeWaterDist = Number.isFinite(nearestWaterDist) ? nearestWaterDist : Infinity;
+  const shipDist = Number.isFinite(nearestShip.distance) ? nearestShip.distance : Infinity;
+  const shipRelSpeed = Number.isFinite(nearestShip.relativeSpeed) ? nearestShip.relativeSpeed : 0;
+
+  const altFactor = clamp01((safeAlt - 20) / 480);
+  const speedFactor = clamp01(safeSpeed / 240);
   const windGain = clamp01(0.08 + altFactor * 0.16 + speedFactor * 0.28);
   const windFilterHz = 260 + altFactor * 520 + speedFactor * 1150;
 
-  const waterfallGain = clamp01(1 / (1 + Math.max(nearestWaterDist, 0) / 140)) * 0.92;
+  const waterfallGain = clamp01(1 / (1 + Math.max(safeWaterDist, 0) / 140)) * 0.92;
 
   let shipGain = 0;
   let shipPitchHz = 62;
-  if (nearestShip.distance < 460) {
-    const prox = clamp01(1 - nearestShip.distance / 460);
+  if (shipDist < 460) {
+    const prox = clamp01(1 - shipDist / 460);
     shipGain = Math.pow(prox, 1.45) * 0.92;
     // Subtle Doppler pitch shift for approaching vs receding starships
-    const doppler = Math.min(Math.max(nearestShip.relativeSpeed / 340, -0.35), 0.35);
+    const doppler = Math.min(Math.max(shipRelSpeed / 340, -0.35), 0.35);
     shipPitchHz = 64 * (1 + doppler);
   }
 
-  const auroraGain = clamp01((skyPhase - 0.5) / 0.45) * 0.85;
+  const auroraGain = clamp01((safeSky - 0.5) / 0.45) * 0.85;
 
   return {
     windGain,

@@ -95,7 +95,8 @@ function catmullClosed(p0: number, p1: number, p2: number, p3: number, t: number
 
 function evalClosedPoint(pts: readonly Vec3[], uInput: number): Vec3 {
   const n = pts.length;
-  const u = ((uInput % 1) + 1) % 1;
+  const safeU = Number.isFinite(uInput) ? uInput : 0;
+  const u = ((safeU % 1) + 1) % 1;
   const scaled = u * n;
   const i1 = Math.floor(scaled) % n;
   const localT = scaled - Math.floor(scaled);
@@ -116,10 +117,11 @@ export function sampleCorridorPose(
   corridor: StarshipCorridor,
   u: number
 ): { pos: Vec3; tangent: Vec3; bankAngle: number } {
+  const safeU = Number.isFinite(u) ? u : 0;
   const eps = 0.004;
-  const pos = evalClosedPoint(corridor.waypoints, u);
-  const prev = evalClosedPoint(corridor.waypoints, u - eps);
-  const next = evalClosedPoint(corridor.waypoints, u + eps);
+  const pos = evalClosedPoint(corridor.waypoints, safeU);
+  const prev = evalClosedPoint(corridor.waypoints, safeU - eps);
+  const next = evalClosedPoint(corridor.waypoints, safeU + eps);
 
   const tx = next[0] - prev[0];
   const ty = next[1] - prev[1];

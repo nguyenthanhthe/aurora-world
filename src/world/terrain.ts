@@ -3,6 +3,7 @@ import { LANDMARKS } from './landmarks';
 import { LAKE_BASINS, WATERFALL_DROPS, queryRiverChannel } from './hydrology';
 
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return v > 0 ? hi : lo;
   return v < lo ? lo : v > hi ? hi : v;
 }
 
@@ -73,6 +74,7 @@ function gaussian(dx: number, dz: number, radius: number): number {
 }
 
 export function getTerrainHeight(x: number, z: number): number {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return 24;
   // Base rolling alpine meadow undulation
   const macro = fbm2D(x * 0.00055 + 11.3, z * 0.00055 - 7.1, 4);
   const ridges = ridgedFbm2D(x * 0.0011 - 4.2, z * 0.0011 + 8.7, 3);
@@ -118,18 +120,25 @@ export function getTerrainHeight(x: number, z: number): number {
     h = lerp(h, skywellH, w3 * 0.9);
   }
 
-  // #4 Perforated Titan Wall foothills & village meadow
+  // #4 Perforated Titan Wall foothills & village meadow (keep foreground Vista #4 saddle clear)
   const d4 = Math.hypot(x + 1650, z - 1150);
   if (d4 < 680) {
     const w4 = 1 - smoothstep(200, 680, d4);
     h = lerp(h, 46 + smoothstep(1200, 920, z) * 35 + detail * 3, w4);
   }
+  const d4Saddle = Math.hypot(x + 1275, z - 1440);
+  if (d4Saddle < 190) {
+    const w4Saddle = 1 - smoothstep(55, 190, d4Saddle);
+    h = lerp(h, 45.5 + detail * 1.5, w4Saddle * 0.9);
+  }
 
-  // #5 Canopy Oculus forested glade
+  // #5 Canopy Oculus forested glade (keep southern Vista #5 corridor open into cavern & waterfall)
   const d5 = Math.hypot(x - 1450, z - 580);
   if (d5 < 560) {
     const w5 = 1 - smoothstep(180, 560, d5);
-    const rim = smoothstep(140, 320, d5) * (1 - smoothstep(380, 540, d5)) * 72;
+    const angle5 = Math.atan2(z - 580, x - 1450);
+    const arc5 = smoothstep(0.35, -0.45, Math.sin(angle5));
+    const rim = arc5 * smoothstep(140, 320, d5) * (1 - smoothstep(380, 540, d5)) * 72;
     h = lerp(h, 48 + rim + detail * 3, w5);
   }
 
@@ -140,11 +149,11 @@ export function getTerrainHeight(x: number, z: number): number {
     h = lerp(h, 40 + detail * 4, w6);
   }
 
-  // #7 Crown Spire: majestic 460m snow-capped alpine mountain peak north of mirror lake
+  // #7 Crown Spire: forested lower mountain skirt so sculpted cliff_spire_ridge crags crown the summit
   const peak7 = gaussian(x - 1850, z + 1640, 360);
-  h += peak7 * (425 + ridges * 75);
+  h += peak7 * (215 + ridges * 45);
   // Subtle lower ridge sweep around #7
-  h += gaussian(x - 1850, z + 1580, 620) * 65;
+  h += gaussian(x - 1850, z + 1580, 620) * 55;
 
   // #8 Aurora Citadel: elevated circular flat cliff plateau (152m rim, crater lake at 148m)
   const d8 = Math.hypot(x, z + 1600);
@@ -198,12 +207,21 @@ export function getTerrainHeight(x: number, z: number): number {
     }
   }
 
+  // #9 Cloud Sea Bay coastal drop between Vista #9 bluff and eastern shoreline
+  const d9Cove = Math.hypot(x + 1705, z - 5);
+  if (d9Cove < 240) {
+    const w9Cove = 1 - smoothstep(65, 240, d9Cove);
+    h = lerp(h, 8 + detail * 2, w9Cove * 0.9);
+  }
+
   // Smoothly ground every Vista viewpoint pad to exact eye height (vy - 1.75m) for zero post-warp drop
   for (let i = 0; i < LANDMARKS.length; i++) {
-    const [vx, vy, vz] = LANDMARKS[i].vistaPos;
+    const lm = LANDMARKS[i];
+    const [vx, vy, vz] = lm.vistaPos;
+    const padOuter = lm.id === 9 ? 34 : lm.id === 4 ? 62 : 130;
     const d = Math.hypot(x - vx, z - vz);
-    if (d < 130) {
-      const padT = 1 - smoothstep(18, 130, d);
+    if (d < padOuter) {
+      const padT = 1 - smoothstep(10, padOuter, d);
       h = lerp(h, vy - 1.75, padT);
     }
   }
@@ -212,6 +230,7 @@ export function getTerrainHeight(x: number, z: number): number {
 }
 
 export function getTerrainNormal(x: number, z: number): Vec3 {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return [0, 1, 0];
   const eps = 1.25;
   const hL = getTerrainHeight(x - eps, z);
   const hR = getTerrainHeight(x + eps, z);
@@ -226,6 +245,7 @@ export function getTerrainNormal(x: number, z: number): Vec3 {
 }
 
 export function getTerrainWetness(x: number, z: number): number {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
   let wetness = 0;
 
   for (let i = 0; i < LAKE_BASINS.length; i++) {

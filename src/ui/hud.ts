@@ -178,8 +178,9 @@ export class AuroraHud {
   }
 
   syncSkyPhase(phase: number): void {
-    this.skySlider.value = phase.toFixed(2);
-    this.updateSkyLabel(phase);
+    const safePhase = Number.isNaN(phase) ? 0 : Math.min(Math.max(phase, 0), 1);
+    this.skySlider.value = safePhase.toFixed(2);
+    this.updateSkyLabel(safePhase);
   }
 
   setActivePreset(preset: QualityPreset): void {
@@ -246,6 +247,12 @@ export class AuroraHud {
 
     this.boundaryEl.classList.toggle('visible', params.nearBoundary);
 
+    const safeBearing = Number.isFinite(params.bearingDeg) ? params.bearingDeg : 0;
+    const safeCamX = Number.isFinite(params.cameraX) ? params.cameraX : 0;
+    const safeCamZ = Number.isFinite(params.cameraZ) ? params.cameraZ : 0;
+    const safeFlightSpeed = Number.isFinite(params.flightSpeed) ? params.flightSpeed : 0;
+    const safeFps = Number.isFinite(params.fps) ? params.fps : 0;
+
     // Render crisp compass cardinals + 11 landmark bearing pips
     const cardinals: [number, string][] = [
       [0, 'N'],
@@ -259,17 +266,17 @@ export class AuroraHud {
     ];
     let html = '';
     for (const [deg, label] of cardinals) {
-      let diff = ((deg - params.bearingDeg + 540) % 360) - 180;
+      let diff = ((deg - safeBearing + 540) % 360) - 180;
       if (Math.abs(diff) <= 85) {
         const pct = 50 + (diff / 170) * 100;
         html += `<span class="compass-tick" style="left:${pct.toFixed(1)}%">${label}</span>`;
       }
     }
     for (const l of LANDMARKS) {
-      const dx = l.center[0] - params.cameraX;
-      const dz = l.center[2] - params.cameraZ;
+      const dx = l.center[0] - safeCamX;
+      const dz = l.center[2] - safeCamZ;
       const deg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
-      const diff = ((deg - params.bearingDeg + 540) % 360) - 180;
+      const diff = ((deg - safeBearing + 540) % 360) - 180;
       if (Math.abs(diff) <= 82) {
         const pct = 50 + (diff / 170) * 100;
         html += `<span class="compass-pip" style="left:${pct.toFixed(1)}%"></span>`;
@@ -278,12 +285,20 @@ export class AuroraHud {
     this.compassTrack.innerHTML = html;
 
     const modeTag =
-      params.mode === 'flight' ? `FLIGHT ${params.flightSpeed} m/s` : 'WALK 1.75m';
+      params.mode === 'flight' ? `FLIGHT ${safeFlightSpeed} m/s` : 'WALK 1.75m';
     this.statusPill.innerHTML = `
       <strong>${modeTag}</strong>
-      <span>${Math.round(params.fps)} FPS</span>
+      <span>${Math.round(safeFps)} FPS</span>
       <span>${params.backend.toUpperCase()}</span>
       <span>TAB · ATLAS</span>
     `;
+  }
+
+  dispose(): void {
+    if (this.toastTimeoutId !== null) {
+      window.clearTimeout(this.toastTimeoutId);
+      this.toastTimeoutId = null;
+    }
+    this.root.remove();
   }
 }

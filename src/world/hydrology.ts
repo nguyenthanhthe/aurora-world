@@ -171,7 +171,7 @@ export function sampleRiverSpine(
   spline: RiverSplineSpec,
   tInput: number
 ): { pos: Vec3; width: number; tangent: Vec3 } {
-  const t = Math.min(Math.max(tInput, 0), 1);
+  const t = Number.isFinite(tInput) ? Math.min(Math.max(tInput, 0), 1) : 0;
   const pts = spline.points;
   const segCount = pts.length - 1;
   const scaled = t * segCount;

@@ -381,6 +381,7 @@ function mountAtLandmark(
 export async function createAllHeroArchitecture(registry: AssetRegistry): Promise<{
   group: THREE.Group;
   updateEmissive: (skyPhase: number) => void;
+  dispose: () => void;
 }> {
   const group = new THREE.Group();
   group.name = 'AuroraHeroArchitecture';
@@ -442,6 +443,54 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
     registry.loadHeroModel('valley_castle', () => buildValleyCastle(marbleMat, roofMat)),
   ]);
 
+  const windowGlowMats = new Set<THREE.MeshStandardMaterial>([palaceWindowGlowMat]);
+  const citadelEmissiveMats = new Set<THREE.MeshStandardMaterial>([citadelEmissiveMat]);
+  const WINDOW_GLOW_RE = /^(WindowGlow_|Emissive_Window)/i;
+  const EMISSIVE_RE = /^Emissive_/i;
+  const RECESS_RE = /^Recess_/i;
+
+  const configureArchitectureModel = (root: THREE.Object3D) => {
+    root.traverse((obj: THREE.Object3D) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      let hasStructuralOpaque = false;
+
+      for (const mat of materials) {
+        if (!mat) continue;
+        const name = mat.name ?? '';
+        const isWindowGlow = WINDOW_GLOW_RE.test(name);
+        const isEmissive = !isWindowGlow && EMISSIVE_RE.test(name);
+        const isRecess = RECESS_RE.test(name);
+
+        if (mat instanceof THREE.MeshStandardMaterial) {
+          if (isWindowGlow) {
+            if (mat.emissive.getHex() === 0) {
+              mat.emissive.setHex(0xffca7a);
+            }
+            windowGlowMats.add(mat);
+          } else if (isEmissive) {
+            if (mat.emissive.getHex() === 0) {
+              mat.emissive.setHex(0x56f0da);
+            }
+            citadelEmissiveMats.add(mat);
+          }
+        }
+
+        if (!isWindowGlow && !isEmissive && !isRecess) {
+          hasStructuralOpaque = true;
+        }
+      }
+
+      mesh.receiveShadow = true;
+      mesh.castShadow = hasStructuralOpaque;
+    });
+  };
+
+  for (const model of [palace, cloudgate, village, citadel, bayCity, castle]) {
+    configureArchitectureModel(model);
+  }
+
   // Apply world anchor transforms AFTER loadHeroModel so drop-in origin-centered .glb overrides align 1:1
   group.add(
     mountAtLandmark(palace, 'Anchor_Hero01_GenesisPalace', 0, getTerrainHeight(0, 2250) - 1.5, 2250),
@@ -466,12 +515,55 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
   );
 
   const updateEmissive = (skyPhase: number) => {
+    const safeSky = Number.isNaN(skyPhase) ? 0 : Math.min(Math.max(skyPhase, 0), 1);
     // Subtly brightens Aurora Citadel rings & classical palace windows as twilight falls
-    const t = Math.min(Math.max((skyPhase - 0.35) / 0.65, 0), 1);
-    citadelEmissiveMat.emissiveIntensity = 0.25 + t * 2.8;
-    const lanternT = Math.min(Math.max((skyPhase - 0.52) / 0.4, 0), 1);
-    palaceWindowGlowMat.emissiveIntensity = lanternT * 2.2;
+    const t = Math.min(Math.max((safeSky - 0.35) / 0.65, 0), 1);
+    const citadelIntensity = 0.25 + t * 2.8;
+    for (const mat of citadelEmissiveMats) {
+      mat.emissiveIntensity = citadelIntensity;
+    }
+    const lanternT = Math.min(Math.max((safeSky - 0.52) / 0.4, 0), 1);
+    const windowIntensity = lanternT * 2.2;
+    for (const mat of windowGlowMats) {
+      mat.emissiveIntensity = windowIntensity;
+    }
   };
 
-  return { group, updateEmissive };
+  const dispose = () => {
+    const geoms = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>([
+      marbleMat,
+      roofMat,
+      recessMat,
+      palaceWindowGlowMat,
+      citadelHullMat,
+      darkAlloyMat,
+      citadelEmissiveMat,
+      ...windowGlowMats,
+      ...citadelEmissiveMats,
+    ]);
+    const textures = new Set<THREE.Texture>();
+    group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        if (mesh.geometry) geoms.add(mesh.geometry);
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m && mats.add(m));
+        } else if (mesh.material) {
+          mats.add(mesh.material);
+        }
+      }
+    });
+    for (const m of mats) {
+      const std = m as THREE.MeshStandardMaterial;
+      for (const tex of [std.map, std.normalMap, std.roughnessMap, std.aoMap, std.metalnessMap, std.emissiveMap]) {
+        if (tex) textures.add(tex);
+      }
+      m.dispose();
+    }
+    geoms.forEach((g) => g.dispose());
+    textures.forEach((t) => t.dispose());
+  };
+
+  return { group, updateEmissive, dispose };
 }

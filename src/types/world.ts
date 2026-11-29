@@ -25,14 +25,32 @@ export interface PbrChannelSet {
   readonly roughness?: string;
 }
 
+export interface CloudAtlasTextures {
+  readonly lightA?: string;
+  readonly lightB?: string;
+  readonly alphaThickness?: string;
+}
+
+export interface AssetManifestModels {
+  readonly [key: string]:
+    | string
+    | null
+    | readonly string[]
+    | Readonly<Record<string, string | null>>
+    | undefined;
+  readonly boulders?: readonly string[];
+  readonly cliff_rings?: Readonly<Record<string, string | null>>;
+}
+
 export interface AssetManifest {
   readonly textures: {
     readonly rock?: PbrChannelSet;
     readonly grass?: PbrChannelSet;
     readonly snow?: PbrChannelSet;
     readonly waterNormal?: string;
+    readonly cloudAtlas?: CloudAtlasTextures;
   };
-  readonly models: Record<string, string | null>;
+  readonly models: AssetManifestModels;
 }
 
 export interface QualityConfig {

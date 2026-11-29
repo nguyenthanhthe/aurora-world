@@ -129,6 +129,7 @@ export interface StarshipFleetSystem {
   readonly group: THREE.Group;
   readonly update: (dt: number, skyPhase: number) => void;
   readonly getNearestShipDistance: (pos: Vec3) => { distance: number; relativeSpeed: number };
+  readonly dispose: () => void;
 }
 
 export async function createStarshipFleet(registry: AssetRegistry): Promise<StarshipFleetSystem> {
@@ -170,6 +171,39 @@ export async function createStarshipFleet(registry: AssetRegistry): Promise<Star
       buildShipPrototype('carrier', hullMat, darkMat, thrusterMat)
     ),
   ]);
+
+  const thrusterMats = new Set<THREE.MeshStandardMaterial>([thrusterMat]);
+  const THRUSTER_MAT_RE = /^(Thruster_|Emissive_Thruster|Emissive_)/i;
+
+  const configureShipPrototype = (root: THREE.Object3D) => {
+    root.traverse((obj: THREE.Object3D) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      let hasStructuralOpaque = false;
+
+      for (const mat of materials) {
+        if (!mat) continue;
+        const name = mat.name ?? '';
+        const isThruster = mat === thrusterMat || THRUSTER_MAT_RE.test(name);
+        if (isThruster && mat instanceof THREE.MeshStandardMaterial) {
+          if (mat.emissive.getHex() === 0) {
+            mat.emissive.setHex(0x3af5e1);
+          }
+          thrusterMats.add(mat);
+        } else {
+          hasStructuralOpaque = true;
+        }
+      }
+
+      mesh.receiveShadow = true;
+      mesh.castShadow = hasStructuralOpaque;
+    });
+  };
+
+  for (const proto of [scoutProto, cruiserProto, carrierProto]) {
+    configureShipPrototype(proto);
+  }
 
   const protoByClass: Record<StarshipClass, THREE.Object3D> = {
     scout: scoutProto,
@@ -225,12 +259,16 @@ export async function createStarshipFleet(registry: AssetRegistry): Promise<Star
   let lastDt = 0.016;
 
   const update = (dtInput: number, skyPhase: number) => {
-    const dt = Math.min(Math.max(dtInput, 0), 0.05);
+    const dt = Number.isFinite(dtInput) ? Math.min(Math.max(dtInput, 0), 0.05) : 0;
+    const safeSky = Number.isNaN(skyPhase) ? 0 : Math.min(Math.max(skyPhase, 0), 1);
     lastDt = Math.max(dt, 0.001);
 
     // Thruster engines glow brighter against Aurora twilight skies
-    thrusterMat.emissiveIntensity = 1.9 + skyPhase * 3.0;
-    contrailMat.opacity = 0.34 - skyPhase * 0.14;
+    const thrusterIntensity = 1.9 + safeSky * 3.0;
+    for (const mat of thrusterMats) {
+      mat.emissiveIntensity = thrusterIntensity;
+    }
+    contrailMat.opacity = 0.34 - safeSky * 0.14;
 
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i];
@@ -299,5 +337,33 @@ export async function createStarshipFleet(registry: AssetRegistry): Promise<Star
     return { distance: bestDist, relativeSpeed: relSpeed };
   };
 
-  return { group, update, getNearestShipDistance };
+  const dispose = () => {
+    const geoms = new Set<THREE.BufferGeometry>();
+    const mats = new Set<THREE.Material>([hullMat, darkMat, thrusterMat, contrailMat, ...thrusterMats]);
+    const textures = new Set<THREE.Texture>();
+    for (const root of [group, scoutProto, cruiserProto, carrierProto]) {
+      root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh | THREE.Line;
+        if ((mesh as THREE.Mesh).isMesh || (mesh as THREE.Line).isLine) {
+          if (mesh.geometry) geoms.add(mesh.geometry);
+          if (Array.isArray(mesh.material)) {
+            mesh.material.forEach((m) => m && mats.add(m));
+          } else if (mesh.material) {
+            mats.add(mesh.material);
+          }
+        }
+      });
+    }
+    for (const m of mats) {
+      const std = m as THREE.MeshStandardMaterial;
+      for (const tex of [std.map, std.normalMap, std.roughnessMap, std.aoMap, std.metalnessMap, std.emissiveMap]) {
+        if (tex) textures.add(tex);
+      }
+      m.dispose();
+    }
+    geoms.forEach((g) => g.dispose());
+    textures.forEach((t) => t.dispose());
+  };
+
+  return { group, update, getNearestShipDistance, dispose };
 }

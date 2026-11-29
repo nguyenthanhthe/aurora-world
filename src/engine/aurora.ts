@@ -15,6 +15,7 @@ import { computeAuroraVisibility } from './atmosphere';
 export interface AuroraCurtains {
   readonly group: THREE.Group;
   readonly update: (time: number, skyPhase: number) => void;
+  readonly dispose: () => void;
 }
 
 export function createAuroraCurtains(): AuroraCurtains {
@@ -116,11 +117,25 @@ export function createAuroraCurtains(): AuroraCurtains {
   group.visible = false;
 
   const update = (time: number, skyPhase: number) => {
-    uTime.value = time;
+    uTime.value = Number.isFinite(time) ? time : 0;
     const vis = computeAuroraVisibility(skyPhase);
     uVisibility.value = vis;
     group.visible = vis > 0.005;
   };
 
-  return { group, update };
+  const dispose = () => {
+    group.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
+  };
+
+  return { group, update, dispose };
 }

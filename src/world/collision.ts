@@ -56,15 +56,21 @@ function pushOutOfBlockers(
   return { x: outX, z: outZ, blocked };
 }
 
+const safeNum = (v: number): number => (Number.isFinite(v) ? v : 0);
+
 export function resolveWalkMove(
   prev: Vec3,
   desiredXZ: readonly [number, number],
   verticalVel: number,
   dtInput: number
 ): { pos: Vec3; verticalVel: number; grounded: boolean; blocked: boolean } {
-  const dt = Math.min(Math.max(dtInput, 0), MAX_PHYSICS_DT);
-  let targetX = desiredXZ[0];
-  let targetZ = desiredXZ[1];
+  const dt = Number.isFinite(dtInput) ? Math.min(Math.max(dtInput, 0), MAX_PHYSICS_DT) : 0;
+  const safeVerticalVel = safeNum(verticalVel);
+  const prevX = safeNum(prev[0]);
+  const prevY = safeNum(prev[1]);
+  const prevZ = safeNum(prev[2]);
+  let targetX = safeNum(desiredXZ[0]);
+  let targetZ = safeNum(desiredXZ[1]);
   let blocked = false;
 
   // Soft basin rim clamp in Walk Mode
@@ -77,7 +83,7 @@ export function resolveWalkMove(
   }
 
   // Structure blockers
-  const pushed = pushOutOfBlockers(targetX, prev[1], targetZ, 1.2);
+  const pushed = pushOutOfBlockers(targetX, prevY, targetZ, 1.2);
   targetX = pushed.x;
   targetZ = pushed.z;
   if (pushed.blocked) blocked = true;
@@ -88,24 +94,24 @@ export function resolveWalkMove(
   const slopeDeg = (Math.acos(Math.min(Math.max(normal[1], -1), 1)) * 180) / Math.PI;
   const waterY = getWaterSurfaceHeight(targetX, targetZ);
   const tooDeepWater = waterY !== null && waterY - nextGround > MAX_WADING_DEPTH;
-  const tooSteep = slopeDeg > MAX_WALK_SLOPE_DEG && nextGround > getTerrainHeight(prev[0], prev[2]);
+  const tooSteep = slopeDeg > MAX_WALK_SLOPE_DEG && nextGround > getTerrainHeight(prevX, prevZ);
 
   if (tooDeepWater || tooSteep) {
-    targetX = prev[0];
-    targetZ = prev[2];
+    targetX = prevX;
+    targetZ = prevZ;
     blocked = true;
   }
 
   const finalGround = getTerrainHeight(targetX, targetZ);
   const minEyeY = finalGround + EYE_HEIGHT;
 
-  let nextVelY = verticalVel + GRAVITY * dt;
-  let nextY = prev[1] + nextVelY * dt;
+  let nextVelY = safeVerticalVel + GRAVITY * dt;
+  let nextY = prevY + nextVelY * dt;
   let grounded = false;
 
   // Stick smoothly when descending gentle slopes while grounded
-  const prevGround = getTerrainHeight(prev[0], prev[2]);
-  const wasGrounded = Math.abs(prev[1] - (prevGround + EYE_HEIGHT)) < 0.25 && verticalVel <= 0;
+  const prevGround = getTerrainHeight(prevX, prevZ);
+  const wasGrounded = Math.abs(prevY - (prevGround + EYE_HEIGHT)) < 0.25 && safeVerticalVel <= 0;
 
   if (nextY <= minEyeY || (wasGrounded && nextY - minEyeY < 1.2)) {
     nextY = minEyeY;
@@ -126,15 +132,19 @@ export function resolveFlightMove(
   velocity: Vec3,
   dtInput: number
 ): { pos: Vec3; velocity: Vec3; nearBoundary: boolean } {
-  const dt = Math.min(Math.max(dtInput, 0), MAX_PHYSICS_DT);
+  const dt = Number.isFinite(dtInput) ? Math.min(Math.max(dtInput, 0), MAX_PHYSICS_DT) : 0;
 
-  let vx = velocity[0];
-  let vy = velocity[1];
-  let vz = velocity[2];
+  const prevX = safeNum(prev[0]);
+  const prevY = safeNum(prev[1]);
+  const prevZ = safeNum(prev[2]);
 
-  let nx = prev[0] + vx * dt;
-  let ny = prev[1] + vy * dt;
-  let nz = prev[2] + vz * dt;
+  let vx = safeNum(velocity[0]);
+  let vy = safeNum(velocity[1]);
+  let vz = safeNum(velocity[2]);
+
+  let nx = prevX + vx * dt;
+  let ny = prevY + vy * dt;
+  let nz = prevZ + vz * dt;
 
   // Soft atmospheric wind pushback beyond 2950m basin rim
   let nearBoundary = false;
