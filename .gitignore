@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 scripts/ue5_blender/.cc0_cache/
 
+
+# Third-party reference images (excluded from git)
+docs/references/*.jpg
