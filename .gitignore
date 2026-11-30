@@ -11,3 +11,9 @@ scripts/ue5_blender/.cc0_cache/
 
 # Third-party reference images (excluded from git)
 docs/references/*.jpg
+
+# Generated local UE5 asset exports (binary FBX/PNG)
+assets_ue5/
+
+# Large generated UE5 staging assets (kept locally on disk)
+assets_ue5/
