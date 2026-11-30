@@ -523,19 +523,32 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
     if (activeDeepWalk) {
-      // Full 360-degree look unlocked in 20-view Deep Walkable Citadel!
+      // Full 360-degree look unlocked in 20-view Deep Walkable Citadel (safe vertical pitch)
       targetYaw -= dx * 0.003;
-      targetPitch = THREE.MathUtils.clamp(targetPitch - dy * 0.0026, -0.82, 0.92);
-    } else {
+      targetPitch = THREE.MathUtils.clamp(targetPitch - dy * 0.0024, -0.52, 0.72);
+    } else if (activeWorldId === 1) {
+      // 13-view wide Genesis Ring Valley safe envelope
       targetYaw = THREE.MathUtils.clamp(
-        targetYaw - dx * 0.0026,
-        activeBasis.defaultYaw - 0.65,
-        activeBasis.defaultYaw + 0.65
+        targetYaw - dx * 0.0024,
+        activeBasis.defaultYaw - 0.46,
+        activeBasis.defaultYaw + 0.46
       );
       targetPitch = THREE.MathUtils.clamp(
-        targetPitch - dy * 0.0022,
-        activeBasis.defaultPitch - 0.36,
-        activeBasis.defaultPitch + 0.4
+        targetPitch - dy * 0.002,
+        activeBasis.defaultPitch - 0.22,
+        activeBasis.defaultPitch + 0.26
+      );
+    } else {
+      // 7-view showcase safe envelope — stays 100% inside razor-sharp camera frustums
+      targetYaw = THREE.MathUtils.clamp(
+        targetYaw - dx * 0.0022,
+        activeBasis.defaultYaw - 0.32,
+        activeBasis.defaultYaw + 0.32
+      );
+      targetPitch = THREE.MathUtils.clamp(
+        targetPitch - dy * 0.0018,
+        activeBasis.defaultPitch - 0.16,
+        activeBasis.defaultPitch + 0.22
       );
     }
   });
@@ -711,19 +724,22 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
     let rightDist = relVec.dot(activeBasis.horizRight);
     let upDist = relVec.y;
 
-    const maxFwd = activeDeepWalk ? D * 0.62 : D * 0.38;
-    const minFwd = activeDeepWalk ? -D * 0.28 : -D * 0.08;
-    const maxRight = activeDeepWalk ? D * 0.45 : D * 0.24;
-    const minUp = activeDeepWalk ? -D * 0.14 : -D * 0.08;
-    const maxUp = activeDeepWalk ? D * 0.36 : D * 0.22;
+    const isWide13 = activeWorldId === 1;
+    const maxFwd = activeDeepWalk ? D * 0.44 : isWide13 ? D * 0.26 : D * 0.19;
+    const minFwd = activeDeepWalk ? -D * 0.06 : -D * 0.03;
+    const maxRight = activeDeepWalk ? D * 0.22 : isWide13 ? D * 0.16 : D * 0.11;
+    const minUp = activeDeepWalk ? -D * 0.02 : -0.5;
+    const maxUp = activeDeepWalk ? D * 0.20 : isWide13 ? D * 0.14 : D * 0.10;
 
     fwdDist = THREE.MathUtils.clamp(fwdDist, minFwd, maxFwd);
     rightDist = THREE.MathUtils.clamp(rightDist, -maxRight, maxRight);
-    if (mode === 'flight') {
-      upDist = THREE.MathUtils.clamp(upDist, minUp, maxUp);
-    }
+    upDist = THREE.MathUtils.clamp(upDist, minUp, maxUp);
 
-    const clampedY = mode === 'walk' ? camPos.y : activeBasis.origin.y + upDist;
+    const safeMinY = activeBasis.origin.y + minUp;
+    const safeMaxY = activeBasis.origin.y + maxUp;
+    const clampedY = mode === 'walk'
+      ? THREE.MathUtils.clamp(camPos.y, safeMinY, safeMaxY)
+      : activeBasis.origin.y + upDist;
     camPos
       .copy(activeBasis.origin)
       .addScaledVector(activeBasis.horizForward, fwdDist)
