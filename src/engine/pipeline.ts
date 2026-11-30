@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn,
   Loop,
+  dot,
   float,
   getViewPosition,
   interleavedGradientNoise,
@@ -13,6 +14,7 @@ import {
   smoothstep,
   uniform,
   vec2,
+  vec3,
   vec4,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -98,21 +100,21 @@ export function createAuroraPipeline(
       // Gate terrain vs SkyMesh dome (~25km) in linear world distance so distant 2-15km landmarks keep true aerial perspective
       const isTerrain = float(1.0).sub(smoothstep(22500.0, 26800.0, dist));
 
-      // Clear foreground up to 900m, crisp cobalt alpine atmospheric depth layering across 0.9km -> 15km
-      const hazeDist = dist.sub(900.0).max(0.0);
+      // Clear foreground up to 180m, layered alpine atmospheric depth separation across 0.2km -> 15km
+      const hazeDist = dist.sub(180.0).max(0.0);
       const heightDensity = float(1.0)
-        .sub(smoothstep(0.0, 1200.0, worldPos.y.max(0.0)))
-        .mul(0.65)
-        .add(0.35);
-      const opticalDepth = hazeDist.mul(0.000048).mul(heightDensity);
+        .sub(smoothstep(0.0, 1400.0, worldPos.y.max(0.0)))
+        .mul(0.68)
+        .add(0.32);
+      const opticalDepth = hazeDist.mul(0.00014).mul(heightDensity);
       const fogAmount = float(1.0)
         .sub(opticalDepth.negate().exp())
-        .clamp(0.0, 0.36)
+        .clamp(0.0, 0.66)
         .mul(isTerrain);
 
       const sunDot = rayDir.dot(uSunDir).max(0.0);
-      const mieGlow = sunDot.pow(12.0).mul(0.14);
-      const fogTint = mix(uHazeColor, uSunGlowColor, mieGlow.clamp(0.0, 0.45));
+      const mieGlow = sunDot.pow(8.0).mul(0.32);
+      const fogTint = mix(uHazeColor, uSunGlowColor, mieGlow.clamp(0.0, 0.55));
 
       let result = mix(baseCol, fogTint, fogAmount);
 
@@ -151,7 +153,7 @@ export function createAuroraPipeline(
 
     // Single selective HDR Bloom pass (lights up starship thrusters, aurora ribbons, citadel rings, sunlit clouds with half the GPU passes!)
     if (cfg.bloomEnabled) {
-      const sceneBloom = bloom(finalNode as never, 0.16, 0.4, 1.55);
+      const sceneBloom = bloom(finalNode as never, 0.14, 0.38, 1.65);
       activeDisposableNodes.push(sceneBloom as unknown as { dispose?: () => void });
       finalNode = (finalNode as ReturnType<typeof vec4>).add(sceneBloom);
 
@@ -166,10 +168,20 @@ export function createAuroraPipeline(
       }
     }
 
+    // Subtle filmic color grading (zero extra passes): shadow cool lift + sunlit highlight warmth + gentle vibrance
+    const rawRgb = (finalNode as ReturnType<typeof vec4>).xyz;
+    const luma = dot(rawRgb, vec3(0.2126, 0.7152, 0.0722));
+    const vibranced = mix(vec3(luma, luma, luma), rawRgb, float(1.08));
+    const shadowSplit = float(1.0).sub(smoothstep(0.04, 0.42, luma));
+    const highSplit = smoothstep(0.45, 1.35, luma);
+    const gradedRgb = vibranced
+      .mul(mix(vec3(1.0, 1.0, 1.0), vec3(0.95, 0.99, 1.05), shadowSplit.mul(0.35)))
+      .mul(mix(vec3(1.0, 1.0, 1.0), vec3(1.03, 1.01, 0.97), highSplit.mul(0.35)));
+
     const centered = screenUV.sub(vec2(0.5, 0.5));
     const vig = float(1.0).sub(centered.dot(centered).mul(0.24)).clamp(0.76, 1.0);
     renderPipeline.outputNode = vec4(
-      (finalNode as ReturnType<typeof vec4>).xyz.mul(vig).mul(uExposureFade),
+      gradedRgb.mul(vig).mul(uExposureFade),
       float(1.0)
     );
     renderPipeline.needsUpdate = true;

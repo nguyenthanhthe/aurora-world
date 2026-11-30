@@ -22,41 +22,34 @@ import { getTerrainHeight } from '../world/terrain';
 import { sampleCloudShadow } from '../engine/clouds';
 import { sampleContactDarkening } from '../materials/terrainMaterial';
 
-// 4 crossed curved tapered grass blades per tuft (12 tris/tuft) for crisp density within iGPU budget
+// 7 slender gracefully arching grass blades per clump (21 tris/tuft) for soft photorealistic meadow density
 function createGrassTuftGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const normals: number[] = [];
   const indices: number[] = [];
 
-  const angles = [0.15, 1.72, 3.28, 4.85];
-  const offsets: [number, number][] = [
-    [0.0, 0.0],
-    [0.13, -0.09],
-    [-0.12, 0.11],
-    [0.07, 0.12],
-  ];
-  const heights = [0.5, 0.43, 0.54, 0.45];
-  const leans = [0.1, 0.13, 0.08, 0.12];
-
+  const bladeCount = 7;
   let vertBase = 0;
-  for (let b = 0; b < 4; b++) {
-    const a = angles[b];
+  for (let b = 0; b < bladeCount; b++) {
+    const a = b * 2.39996 + 0.15;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const [ox, oz] = offsets[b];
-    const w0 = 0.058;
-    const w1 = 0.032;
-    const h2 = heights[b];
-    const h1 = h2 * 0.5;
-    const lean = leans[b];
+    const rad = b === 0 ? 0.02 : 0.09 + ((b * 37) % 10) * 0.019;
+    const ox = ca * rad;
+    const oz = sa * rad;
+    const w0 = 0.024 + (b % 3) * 0.003;
+    const w1 = 0.011 + (b % 2) * 0.002;
+    const h2 = 0.24 + ((b * 53) % 11) * 0.028;
+    const h1 = h2 * 0.54;
+    const lean = 0.16 + ((b * 29) % 7) * 0.02;
 
     const verts: [number, number, number, number, number][] = [
       [ox - ca * w0, 0, oz - sa * w0, 0, 0],
       [ox + ca * w0, 0, oz + sa * w0, 1, 0],
-      [ox - ca * w1 + sa * lean * 0.4, h1, oz - sa * w1 - ca * lean * 0.4, 0, 0.5],
-      [ox + ca * w1 + sa * lean * 0.4, h1, oz + sa * w1 - ca * lean * 0.4, 1, 0.5],
-      [ox + sa * lean, h2, oz - ca * lean, 0.5, 1],
+      [ox - ca * w1 + sa * lean * 0.34, h1, oz - sa * w1 - ca * lean * 0.34, 0, 0.52],
+      [ox + ca * w1 + sa * lean * 0.34, h1, oz + sa * w1 - ca * lean * 0.34, 1, 0.52],
+      [ox + sa * lean, h2 * 0.94, oz - ca * lean, 0.5, 1],
     ];
 
     for (const [x, y, z, u, v] of verts) {
@@ -242,6 +235,40 @@ function getTerrainMeshHeight(wx: number, wz: number, cache: Map<number, number>
   return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11);
 }
 
+interface TrailBounds {
+  readonly pts: readonly [number, number][];
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+const TRAIL_BOUNDS: readonly TrailBounds[] = WIGGLED_TRAIL_PATHS.map((pts) => {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const [x, z] = pts[i];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return { pts, minX, maxX, minZ, maxZ };
+});
+
+const TRAILS_GLOBAL_PAD = 3.0;
+const TRAILS_GLOBAL_BOUNDS = TRAIL_BOUNDS.reduce(
+  (acc, b) => ({
+    minX: Math.min(acc.minX, b.minX - TRAILS_GLOBAL_PAD),
+    maxX: Math.max(acc.maxX, b.maxX + TRAILS_GLOBAL_PAD),
+    minZ: Math.min(acc.minZ, b.minZ - TRAILS_GLOBAL_PAD),
+    maxZ: Math.max(acc.maxZ, b.maxZ + TRAILS_GLOBAL_PAD),
+  }),
+  { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }
+);
+
 function distToSegmentSq2D(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax;
   const dz = bz - az;
@@ -255,8 +282,13 @@ function distToSegmentSq2D(px: number, pz: number, ax: number, az: number, bx: n
 
 export function getTrailDistance(wx: number, wz: number): number {
   let minSq = Infinity;
-  for (let pi = 0; pi < WIGGLED_TRAIL_PATHS.length; pi++) {
-    const pts = WIGGLED_TRAIL_PATHS[pi];
+  for (let pi = 0; pi < TRAIL_BOUNDS.length; pi++) {
+    const b = TRAIL_BOUNDS[pi];
+    const dxBox = wx < b.minX ? b.minX - wx : wx > b.maxX ? wx - b.maxX : 0;
+    const dzBox = wz < b.minZ ? b.minZ - wz : wz > b.maxZ ? wz - b.maxZ : 0;
+    if (dxBox * dxBox + dzBox * dzBox >= minSq) continue;
+
+    const pts = b.pts;
     for (let si = 0; si < pts.length - 1; si++) {
       const [ax, az] = pts[si];
       const [bx, bz] = pts[si + 1];
@@ -334,10 +366,48 @@ function hashSeed(i: number): number {
 }
 
 const TUFT_COUNTS: Record<QualityPreset, number> = {
-  balanced: 8000,
-  high: 12500,
-  ultra: 24000,
+  balanced: 6500,
+  high: 9500,
+  ultra: 16000,
 };
+
+const TUFT_RADII: Record<QualityPreset, number> = {
+  balanced: 58,
+  high: 72,
+  ultra: 84,
+};
+
+function writeInstanceYRotScalePos(
+  arr: Float32Array,
+  idx: number,
+  wx: number,
+  wy: number,
+  wz: number,
+  yaw: number,
+  sx: number,
+  sy: number,
+  sz: number
+): void {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const o = idx * 16;
+  arr[o] = c * sx;
+  arr[o + 1] = 0;
+  arr[o + 2] = -s * sx;
+  arr[o + 3] = 0;
+  arr[o + 4] = 0;
+  arr[o + 5] = sy;
+  arr[o + 6] = 0;
+  arr[o + 7] = 0;
+  arr[o + 8] = s * sz;
+  arr[o + 9] = 0;
+  arr[o + 10] = c * sz;
+  arr[o + 11] = 0;
+  arr[o + 12] = wx;
+  arr[o + 13] = wy;
+  arr[o + 14] = wz;
+  arr[o + 15] = 1;
+}
 
 export interface MeadowSystemOptions {
   readonly grassAlbedoTex?: THREE.Texture;
@@ -358,23 +428,33 @@ export function createMeadowSystem(
   group.name = 'AuroraMeadowEcosystem';
 
   const uTime = uniform(0);
+  const uCamPos = uniform(new THREE.Vector3(0, 28, 2650));
+  const uFadeStart = uniform(TUFT_RADII[initialPreset] * 0.68);
+  const uFadeEnd = uniform(TUFT_RADII[initialPreset] * 0.98);
 
-  // Replicate terrainMaterial.ts lushForest palette so grass tufts blend seamlessly into ground
+  // Match terrainMaterial.ts natural alpine meadow palette so grass tufts melt seamlessly into terrain
   const grassAlbedoSample = options?.grassAlbedoTex
-    ? texture(options.grassAlbedoTex, positionWorld.xz.mul(0.032)).xyz.mul(float(1.62))
-    : vec3(float(0.115), float(0.165), float(0.024)).mul(float(1.62));
+    ? texture(options.grassAlbedoTex, positionWorld.xz.mul(0.036)).xyz.mul(float(1.42))
+    : vec3(float(0.115), float(0.165), float(0.024)).mul(float(1.42));
 
   const macroWave = sin(positionWorld.x.mul(0.0045).add(sin(positionWorld.z.mul(0.004)).mul(2.1)))
     .mul(0.5)
     .add(0.5);
-  const forestNoise = sin(positionWorld.x.mul(0.08).add(positionWorld.z.mul(0.06)))
-    .mul(0.12)
-    .add(0.96);
-  const groundLush = grassAlbedoSample.mul(forestNoise).mul(mix(color(0x78c84b), color(0xb8e662), macroWave));
+  const macroHue = sin(positionWorld.x.mul(0.0028).add(sin(positionWorld.z.mul(0.0031)).mul(1.8)))
+    .mul(0.5)
+    .add(0.5);
+  const forestNoise = sin(positionWorld.x.mul(0.09).add(positionWorld.z.mul(0.07)))
+    .mul(0.15)
+    .add(0.95);
+  const deepMoss = color(0x44602e);
+  const sunlitMeadow = color(0x6f893f);
+  const dryRidgeGrass = color(0x948d52);
+  const grassTone = mix(mix(deepMoss, sunlitMeadow, macroWave), dryRidgeGrass, macroHue.mul(0.38));
+  const groundLush = grassAlbedoSample.mul(forestNoise).mul(grassTone).mul(float(1.65));
 
-  // TSL multi-octave rolling wind vertex displacement (compatible with both WebGPU & WebGL 2)
+  // TSL multi-octave rolling wind vertex displacement + smooth radial height taper (WebGPU + WebGL2 safe)
   const grassMat = new THREE.MeshStandardNodeMaterial({
-    roughness: 0.8,
+    roughness: 0.88,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
@@ -383,30 +463,40 @@ export function createMeadowSystem(
     const h = uv().y;
     const h2 = h.mul(h);
     const t = uTime;
+    const camDist = positionWorld.xz.distance(uCamPos.xz);
+    const distScale = smoothstep(uFadeEnd, uFadeStart, camDist);
     const gust = sin(positionWorld.x.mul(0.042).add(positionWorld.z.mul(0.031)).add(t.mul(1.85)));
     const ripple = sin(positionWorld.x.mul(0.16).sub(t.mul(3.1)).add(positionWorld.z.mul(0.12))).mul(0.32);
-    const sway = gust.add(ripple).mul(0.38).mul(h2);
-    return positionLocal.add(vec3(sway, float(0.0), sway.mul(0.55)));
+    const sway = gust.add(ripple).mul(0.34).mul(h2).mul(distScale);
+    return vec3(
+      positionLocal.x.add(sway),
+      positionLocal.y.mul(distScale),
+      positionLocal.z.add(sway.mul(0.55))
+    );
   });
 
   const cloudSun = sampleCloudShadow(positionWorld.xz);
   const contactAo = sampleContactDarkening(positionWorld.xz);
   const shadedGround = groundLush.mul(cloudSun).mul(contactAo);
+  const tipTint = mix(shadedGround.mul(1.24), color(0xa5aa58).mul(cloudSun).mul(contactAo), macroHue.mul(0.28));
 
   grassMat.positionNode = windOffset();
-  grassMat.colorNode = mix(shadedGround.mul(0.70), shadedGround.mul(1.34), uv().y.max(0.001).pow(0.8));
+  grassMat.colorNode = mix(shadedGround.mul(0.76), tipTint, uv().y.max(0.001).pow(0.75));
 
-  // Dedicated 3-stem purple-blue wildflower material (stems ground-matched green, petals lavender/cobalt)
+  // Alpine wildflower cluster (lupine cobalt-lavender, buttercup gold, crisp white daisy)
   const flowerMat = new THREE.MeshStandardNodeMaterial({
-    roughness: 0.64,
+    roughness: 0.72,
     metalness: 0.0,
     side: THREE.DoubleSide,
   });
   flowerMat.positionNode = windOffset();
   const petalMask = smoothstep(0.52, 0.65, uv().y);
   const petalTone = sin(positionWorld.x.mul(0.14).add(positionWorld.z.mul(0.17))).mul(0.5).add(0.5);
-  const petalCol = mix(color(0x4754b8), color(0x7a84e0), petalTone);
-  flowerMat.colorNode = mix(shadedGround.mul(0.82), petalCol.mul(cloudSun).mul(contactAo), petalMask);
+  const petalSpecies = sin(positionWorld.x.mul(0.41).sub(positionWorld.z.mul(0.33))).mul(0.5).add(0.5);
+  const lupineCol = mix(color(0x5261b8), color(0x8890dc), petalTone);
+  const daisyOrGold = mix(color(0xf0ece0), color(0xe4c654), petalTone);
+  const petalCol = mix(lupineCol, daisyOrGold, smoothstep(0.62, 0.78, petalSpecies));
+  flowerMat.colorNode = mix(shadedGround.mul(0.84), petalCol.mul(cloudSun).mul(contactAo), petalMask);
 
   // Subtle pale dusty-tan dirt footpath ribbon material (1 draw call)
   const trailMat = new THREE.MeshStandardNodeMaterial({
@@ -458,15 +548,20 @@ export function createMeadowSystem(
   let prevCamX = Infinity;
   let prevCamZ = Infinity;
   let lastScatterTime = -10;
-  const dummy = new THREE.Object3D();
+  const grassMatArr = grassMesh.instanceMatrix.array as Float32Array;
+  const flowerMatArr = flowerMesh.instanceMatrix.array as Float32Array;
 
   const scatterAround = (cx: number, cz: number) => {
     const targetTufts = TUFT_COUNTS[activePreset];
-    const radius = activePreset === 'balanced' ? 58 : activePreset === 'high' ? 72 : 82;
+    const radius = TUFT_RADII[activePreset];
 
     let grassWritten = 0;
     let flowerWritten = 0;
     const isNearSpawnMeadow = Math.hypot(cx, cz - 2600) < 520;
+    const gMinX = TRAILS_GLOBAL_BOUNDS.minX;
+    const gMaxX = TRAILS_GLOBAL_BOUNDS.maxX;
+    const gMinZ = TRAILS_GLOBAL_BOUNDS.minZ;
+    const gMaxZ = TRAILS_GLOBAL_BOUNDS.maxZ;
 
     for (let i = 0; i < targetTufts; i++) {
       const r1 = hashSeed(i * 3 + 1);
@@ -477,7 +572,8 @@ export function createMeadowSystem(
       const wx = cx + Math.cos(angle) * dist;
       const wz = cz + Math.sin(angle) * dist;
 
-      const trailDist = getTrailDistance(wx, wz);
+      const trailDist =
+        wx >= gMinX && wx <= gMaxX && wz >= gMinZ && wz <= gMaxZ ? getTrailDistance(wx, wz) : 999;
       if (trailDist < 1.35) continue;
 
       const wy = getTerrainHeight(wx, wz);
@@ -490,25 +586,23 @@ export function createMeadowSystem(
       if (hx * hx + hz * hz > 7.5) continue;
 
       const trailTaper = trailDist < 2.4 ? 0.38 + 0.62 * ((trailDist - 1.35) / 1.05) : 1.0;
-      const scale = 0.7 + r3 * 0.72;
-      dummy.position.set(wx, wy - 0.08, wz);
-      dummy.rotation.set(0, r3 * Math.PI * 2, 0);
-      dummy.scale.set(scale, scale * (0.85 + r1 * 0.4) * trailTaper, scale);
-      dummy.updateMatrix();
+      const scale = 0.72 + r3 * 0.68;
+      const sy = scale * (0.85 + r1 * 0.42) * trailTaper;
+      const yaw = r3 * Math.PI * 2;
 
       const driftWave = Math.sin(wx * 0.045) * Math.cos(wz * 0.04 + 0.8);
       const inFlowerZone =
         isNearSpawnMeadow &&
         flowerWritten < maxFlowers &&
         trailDist >= 1.5 &&
-        r3 > 0.76 &&
+        r3 > 0.74 &&
         driftWave > -0.05 &&
         Math.hypot(wx, wz - 2600) < 390;
 
       if (inFlowerZone) {
-        flowerMesh.setMatrixAt(flowerWritten++, dummy.matrix);
+        writeInstanceYRotScalePos(flowerMatArr, flowerWritten++, wx, wy - 0.08, wz, yaw, scale, sy, scale);
       } else {
-        grassMesh.setMatrixAt(grassWritten++, dummy.matrix);
+        writeInstanceYRotScalePos(grassMatArr, grassWritten++, wx, wy - 0.08, wz, yaw, scale, sy, scale);
       }
     }
 
@@ -521,6 +615,9 @@ export function createMeadowSystem(
   const update = (cameraPos: THREE.Vector3, time: number) => {
     const safeTime = Number.isFinite(time) ? time : 0;
     uTime.value = safeTime;
+    if (Number.isFinite(cameraPos.x) && Number.isFinite(cameraPos.z)) {
+      uCamPos.value.copy(cameraPos);
+    }
 
     const frameDistSq =
       Number.isFinite(prevCamX)
@@ -552,6 +649,8 @@ export function createMeadowSystem(
   const setQuality = (preset: QualityPreset) => {
     if (preset === activePreset) return;
     activePreset = preset;
+    uFadeStart.value = TUFT_RADII[preset] * 0.68;
+    uFadeEnd.value = TUFT_RADII[preset] * 0.98;
     grassMesh.receiveShadow = preset === 'ultra';
     if (Number.isFinite(lastSnapX)) {
       scatterAround(lastSnapX, lastSnapZ);

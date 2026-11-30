@@ -224,31 +224,31 @@ export function createTerrainNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshSta
     pbrMaps.rock.normal,
     geomN,
     rockBasis,
-    detailFade.mul(0.88)
+    detailFade.mul(1.05)
   );
-  const rockRough = sampleBiplanarScalar(pbrMaps.rock.roughness, rockBasis).x.clamp(0.55, 0.96);
+  const rockRough = sampleBiplanarScalar(pbrMaps.rock.roughness, rockBasis).x.clamp(0.68, 0.96);
 
   // Grass: 3 fetches (planar XZ albedo + normal + roughness)
-  const grassUV = positionWorld.xz.mul(0.032);
-  const grassCol = texture(pbrMaps.grass.albedo, grassUV).xyz.mul(float(1.62));
+  const grassUV = positionWorld.xz.mul(0.036);
+  const grassCol = texture(pbrMaps.grass.albedo, grassUV).xyz.mul(float(1.42));
   const grassWorldN = samplePlanarXZWorldNormal(
     pbrMaps.grass.normal,
     geomN,
     grassUV,
-    detailFade.mul(0.72)
+    detailFade.mul(0.78)
   );
-  const grassRough = texture(pbrMaps.grass.roughness, grassUV).x.clamp(0.68, 0.95);
+  const grassRough = texture(pbrMaps.grass.roughness, grassUV).x.clamp(0.84, 0.98);
 
   // Snow: 3 fetches (planar XZ albedo + normal + roughness)
   const snowUV = positionWorld.xz.mul(0.025);
-  const snowCol = texture(pbrMaps.snow.albedo, snowUV).xyz.mul(color(0xf0f5ff));
+  const snowCol = texture(pbrMaps.snow.albedo, snowUV).xyz.mul(color(0xedf3ff));
   const snowWorldN = samplePlanarXZWorldNormal(
     pbrMaps.snow.normal,
     geomN,
     snowUV,
     detailFade.mul(0.62)
   );
-  const snowRough = texture(pbrMaps.snow.roughness, snowUV).x.clamp(0.42, 0.82);
+  const snowRough = texture(pbrMaps.snow.roughness, snowUV).x.clamp(0.48, 0.86);
 
   // Multi-octave macro/micro anti-tiling + limestone strata + cavity AO (0 extra fetches)
   const macroWave = sin(positionWorld.x.mul(0.0045).add(sin(positionWorld.z.mul(0.004)).mul(2.1)))
@@ -263,26 +263,27 @@ export function createTerrainNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshSta
     .add(0.95);
   const forestNoise = sin(positionWorld.x.mul(0.09).add(positionWorld.z.mul(0.07)))
     .mul(sin(positionWorld.y.mul(0.11).sub(positionWorld.x.mul(0.05))))
-    .mul(0.14)
-    .add(0.96);
-  const microGrain = sin(positionWorld.x.mul(0.22).add(positionWorld.y.mul(0.31)))
+    .mul(0.15)
+    .add(0.95);
+  const microGrain = sin(positionWorld.x.mul(0.24).add(positionWorld.y.mul(0.31)))
     .mul(cos(positionWorld.z.mul(0.27).sub(positionWorld.y.mul(0.19))))
-    .mul(0.07)
+    .mul(0.08)
     .mul(closeFade)
     .add(1.0);
 
-  const strataBand = sin(positionWorld.y.mul(0.18).add(macroWave.mul(2.6))).mul(0.13).add(0.93);
-  const rockCrevice = smoothstep(0.22, 0.65, rockRaw.r).mul(0.32).add(0.68);
+  const strataBand = sin(positionWorld.y.mul(0.20).add(macroWave.mul(2.8))).mul(0.16).add(0.91);
+  const rockCrevice = smoothstep(0.18, 0.64, rockRaw.r).mul(0.42).add(0.58);
   const rockCol = rockRaw
-    .mul(mix(color(0xc8c3b6), color(0xe2ddd0), macroHue))
+    .mul(mix(color(0xa8a499), color(0xd4cfc2), macroHue))
     .mul(macroPatch)
     .mul(microGrain)
     .mul(strataBand)
     .mul(rockCrevice);
 
   const slopeUp = geomN.y;
-  const grassMask = smoothstep(-0.06, 0.34, slopeUp).mul(
-    float(1.0).sub(smoothstep(245.0, 325.0, positionWorld.y))
+  const strataBreak = strataBand.sub(0.91).mul(0.52).add(macroPatch.sub(0.95).mul(0.45));
+  const grassMask = smoothstep(0.56, 0.82, slopeUp.add(strataBreak)).mul(
+    float(1.0).sub(smoothstep(235.0, 315.0, positionWorld.y))
   );
   const snowMask = smoothstep(255.0, 355.0, positionWorld.y).mul(smoothstep(0.32, 0.68, slopeUp));
 
@@ -292,17 +293,24 @@ export function createTerrainNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshSta
   const wetness = vData.y.clamp(0.0, 1.0);
   const flowerTint = vData.z.clamp(0.0, 1.0);
 
-  // Cliff-toe concavity AO where steep rock transitions to flat meadow
-  const cliffToe = smoothstep(0.18, 0.42, slopeUp).mul(
-    float(1.0).sub(smoothstep(0.42, 0.76, slopeUp))
+  // Cliff-toe scree & concavity AO where steep rock transitions to meadow
+  const cliffToe = smoothstep(0.42, 0.64, slopeUp).mul(
+    float(1.0).sub(smoothstep(0.64, 0.88, slopeUp))
   );
-  const cliffToeAo = float(1.0).sub(cliffToe.mul(0.16));
+  const cliffToeAo = float(1.0).sub(cliffToe.mul(0.18));
+
+  const deepMoss = color(0x44602e);
+  const sunlitMeadow = color(0x6f893f);
+  const dryRidgeGrass = color(0x948d52);
+  const grassTone = mix(mix(deepMoss, sunlitMeadow, macroWave), dryRidgeGrass, macroHue.mul(0.38));
 
   const lushForest = grassCol
     .mul(forestNoise)
     .mul(microGrain)
-    .mul(mix(color(0x78c84b), color(0xb8e662), macroWave));
-  const meadow = mix(lushForest, color(0x6e78b8), flowerTint.mul(0.14));
+    .mul(grassTone)
+    .mul(float(1.65));
+  const screeBlended = mix(lushForest, rockRaw.mul(0.55).add(0.45).mul(color(0x6e695c)), cliffToe.mul(0.36));
+  const meadow = mix(screeBlended, color(0x6872ad), flowerTint.mul(0.14));
 
   const cloudSun = sampleCloudShadow(positionWorld.xz);
   const contactAo = sampleContactDarkening(positionWorld.xz);
@@ -313,7 +321,7 @@ export function createTerrainNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshSta
   surface = surface.mul(ao).mul(cliffToeAo).mul(contactAo).mul(cloudSun);
 
   const baseRough = mix(mix(rockRough, grassRough, grassMask), snowRough, snowMask);
-  const finalRough = mix(baseRough, float(0.18), wetness.mul(0.82));
+  const finalRough = mix(baseRough, float(0.22), wetness.mul(0.80));
   const finalWorldNormal = mix(mix(rockWorldN, grassWorldN, grassMask), snowWorldN, snowMask).normalize();
 
   mat.colorNode = surface;
@@ -325,8 +333,8 @@ export function createTerrainNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshSta
 // 9-fetch TSL PBR limestone cliff & arch shader: 2-tap Biplanar Rock (6) + Planar XZ Moss (3)
 export function createLimestoneNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({
-    roughness: 0.82,
-    metalness: 0.03,
+    roughness: 0.86,
+    metalness: 0.02,
   });
 
   const geomN = normalWorldGeometry.normalize();
@@ -340,34 +348,41 @@ export function createLimestoneNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshS
     pbrMaps.rock.normal,
     geomN,
     rockBasis,
-    detailFade.mul(0.92)
+    detailFade.mul(1.02)
   );
-  const rockRough = sampleBiplanarScalar(pbrMaps.rock.roughness, rockBasis).x.clamp(0.52, 0.95);
+  const rockRough = sampleBiplanarScalar(pbrMaps.rock.roughness, rockBasis).x.clamp(0.72, 0.96);
 
-  const mossUV = positionWorld.xz.mul(0.035);
+  const mossUV = positionWorld.xz.mul(0.036);
+  const mossTone = mix(
+    color(0x4f6d34),
+    color(0x6f8b42),
+    sin(positionWorld.x.mul(0.012).add(positionWorld.z.mul(0.01))).mul(0.5).add(0.5)
+  );
   const mossCol = texture(pbrMaps.grass.albedo, mossUV)
-    .xyz.mul(color(0x8ec958))
-    .mul(float(1.40));
+    .xyz.mul(mossTone)
+    .mul(float(1.65));
   const mossWorldN = samplePlanarXZWorldNormal(
     pbrMaps.grass.normal,
     geomN,
     mossUV,
-    detailFade.mul(0.68)
+    detailFade.mul(0.72)
   );
-  const mossRough = texture(pbrMaps.grass.roughness, mossUV).x.clamp(0.68, 0.95);
+  const mossRough = texture(pbrMaps.grass.roughness, mossUV).x.clamp(0.84, 0.98);
 
   const macroTone = sin(positionWorld.x.mul(0.006).add(positionWorld.z.mul(0.005)))
-    .mul(0.09)
-    .add(0.96);
+    .mul(0.11)
+    .add(0.94);
   const microGrain = sin(positionWorld.x.mul(0.24).sub(positionWorld.z.mul(0.21)))
-    .mul(0.06)
+    .mul(0.07)
     .mul(closeFade)
     .add(1.0);
-  const strata = sin(positionWorld.y.mul(0.24)).mul(0.11).add(0.93);
-  const creviceAo = smoothstep(0.24, 0.68, rockRaw.r).mul(0.28).add(0.72);
-  const rockCol = rockRaw.mul(color(0xd8d7cc)).mul(macroTone).mul(microGrain).mul(strata).mul(creviceAo);
+  const strata = sin(positionWorld.y.mul(0.24).add(positionWorld.x.mul(0.012))).mul(0.14).add(0.91);
+  const streak = sin(positionWorld.x.mul(0.045).add(positionWorld.z.mul(0.038))).mul(0.07).add(0.96);
+  const creviceAo = smoothstep(0.18, 0.66, rockRaw.r).mul(0.36).add(0.64);
+  const baseLimestone = mix(color(0xc8c5b8), color(0xdedad0), macroTone.sub(0.83).mul(4.5).clamp(0.0, 1.0));
+  const rockCol = rockRaw.mul(baseLimestone).mul(microGrain).mul(strata).mul(streak).mul(creviceAo);
 
-  const topMoss = smoothstep(0.36, 0.72, geomN.y);
+  const topMoss = smoothstep(0.48, 0.78, geomN.y);
   const vAo = attribute('color', 'vec3').x.clamp(0.45, 1.0);
   const cloudSun = sampleCloudShadow(positionWorld.xz);
   const contactAo = sampleContactDarkening(positionWorld.xz);
@@ -381,29 +396,35 @@ export function createLimestoneNodeMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshS
   return mat;
 }
 
-// 6-fetch TSL PBR Horizon Ring shader: 2-tap Biplanar Rock (6) + softer cloud shadows
+// 6-fetch TSL PBR Horizon Ring shader: 2-tap Biplanar Rock (6) + multi-scale weathered basalt-granite ribs
 export function createHorizonRingMaterial(pbrMaps: LoadedPbrMaps): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({
-    roughness: 0.64,
-    metalness: 0.12,
+    roughness: 0.82,
+    metalness: 0.08,
   });
 
   const geomN = normalWorldGeometry.normalize();
   const camDist = cameraPosition.sub(positionWorld).length();
-  const detailFade = mix(float(0.32), float(0.85), smoothstep(2600.0, 400.0, camDist));
+  const detailFade = mix(float(0.38), float(0.95), smoothstep(3200.0, 400.0, camDist));
 
-  const rockBasis = buildBiplanarBasis(positionWorld, geomN, 0.0024);
+  const rockBasis = buildBiplanarBasis(positionWorld, geomN, 0.0042);
   const baseTex = sampleBiplanarScalar(pbrMaps.rock.albedo, rockBasis).xyz;
   const rockWorldN = sampleBiplanarWorldNormal(pbrMaps.rock.normal, geomN, rockBasis, detailFade);
-  const rockRough = sampleBiplanarScalar(pbrMaps.rock.roughness, rockBasis).x.clamp(0.48, 0.88);
+  const rockRough = sampleBiplanarScalar(pbrMaps.rock.roughness, rockBasis).x.clamp(0.68, 0.94);
 
   const radial = positionWorld.x.mul(positionWorld.x).add(positionWorld.y.mul(positionWorld.y)).sqrt();
-  const ribPattern = sin(radial.mul(0.045)).mul(0.5).add(0.5);
-  const horizonCloudSun = mix(float(0.65), float(1.0), sampleCloudShadow(positionWorld.xz));
+  const primaryRib = sin(radial.mul(0.032)).mul(0.5).add(0.5);
+  const fineJoint = sin(radial.mul(0.14)).mul(0.5).add(0.5);
+  const crossSeam = sin(positionWorld.x.mul(0.011).add(positionWorld.y.mul(0.009))).mul(0.5).add(0.5);
+  const weatheredBasalt = color(0x59626c);
+  const sunlitGranite = color(0xbec4be);
+  const strataStone = mix(weatheredBasalt, sunlitGranite, primaryRib.mul(0.62).add(fineJoint.mul(0.24)).add(crossSeam.mul(0.14)));
 
-  mat.colorNode = mix(color(0xc0c5bd), color(0xe8eae2), ribPattern)
-    .mul(baseTex.mul(0.24).add(0.82))
-    .mul(horizonCloudSun);
+  const upperFrost = smoothstep(2600.0, 4600.0, positionWorld.y).mul(smoothstep(0.15, 0.65, geomN.y)).mul(0.42);
+  const stoneSurface = mix(strataStone.mul(baseTex.mul(0.55).add(0.52)), color(0xdbe4ef), upperFrost);
+  const horizonCloudSun = mix(float(0.68), float(1.0), sampleCloudShadow(positionWorld.xz));
+
+  mat.colorNode = stoneSurface.mul(horizonCloudSun);
   mat.roughnessNode = rockRough;
   mat.normalNode = transformNormalByViewMatrix(rockWorldN, cameraViewMatrix);
   return mat;

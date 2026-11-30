@@ -684,6 +684,25 @@ function extractFirstCliffMesh(
   return { geometry: mesh.geometry, material: mat };
 }
 
+function ensureVertexAoColor(geom: THREE.BufferGeometry): void {
+  if (!geom.attributes.normal) {
+    geom.computeVertexNormals();
+  }
+  if (geom.attributes.color) return;
+  const pos = geom.attributes.position;
+  const norm = geom.attributes.normal;
+  if (!pos || !norm) return;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const ny = norm.getY(i);
+    const ao = Math.min(Math.max(0.66 + ny * 0.30, 0.48), 1.0);
+    colors[i * 3] = ao;
+    colors[i * 3 + 1] = 0;
+    colors[i * 3 + 2] = 0;
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
 export async function upgradeMegastructuresWithRegistry(
   megastructures: MegastructuresHandle,
   registry: AssetRegistry
@@ -700,11 +719,16 @@ export async function upgradeMegastructuresWithRegistry(
     const extracted = extractFirstCliffMesh(root);
     if (!extracted) continue;
 
+    // Keep sculpted GLB geometry + ensure valid AO vertex attribute while preserving crisp world-space biplanar PBR shader
+    ensureVertexAoColor(extracted.geometry);
+    const worldMaterial = slot.mesh.material;
+    disposeNonSharedMaterial(extracted.material);
+
     let nextMesh: THREE.Mesh;
     if (slot.transforms.length > 1) {
       const inst = new THREE.InstancedMesh(
         extracted.geometry,
-        extracted.material,
+        worldMaterial,
         slot.transforms.length
       );
       for (let i = 0; i < slot.transforms.length; i++) {
@@ -714,7 +738,7 @@ export async function upgradeMegastructuresWithRegistry(
       inst.computeBoundingSphere();
       nextMesh = inst;
     } else {
-      nextMesh = new THREE.Mesh(extracted.geometry, extracted.material);
+      nextMesh = new THREE.Mesh(extracted.geometry, worldMaterial);
       const pos = new THREE.Vector3();
       const quat = new THREE.Quaternion();
       const scl = new THREE.Vector3();

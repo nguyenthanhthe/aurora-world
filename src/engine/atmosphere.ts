@@ -58,7 +58,7 @@ export function createAtmosphereRig(
   const moonDirWorld = new THREE.Vector3(-0.35, 0.52, -0.78).normalize();
   let currentSkyPhase = 0;
 
-  const hemisphereLight = new THREE.HemisphereLight(0xaad6ff, 0x3b5834, 0.95);
+  const hemisphereLight = new THREE.HemisphereLight(0x8ec4ff, 0x4b5b3d, 0.96);
   scene.add(hemisphereLight);
   scene.add(sunLight);
   scene.add(sunLight.target);
@@ -67,13 +67,13 @@ export function createAtmosphereRig(
   // Source: https://github.com/mrdoob/three.js/blob/dev/examples/webgpu_ocean.html
   const skyMesh = new SkyMesh();
   skyMesh.scale.setScalar(25000);
-  skyMesh.turbidity.value = 0.45;
-  skyMesh.rayleigh.value = 0.72;
-  skyMesh.mieCoefficient.value = 0.0005;
-  skyMesh.mieDirectionalG.value = 0.88;
-  skyMesh.cloudCoverage.value = 0.0;
-  skyMesh.cloudDensity.value = 0.0;
-  skyMesh.cloudElevation.value = 0.52;
+  skyMesh.turbidity.value = 1.5;
+  skyMesh.rayleigh.value = 1.28;
+  skyMesh.mieCoefficient.value = 0.0022;
+  skyMesh.mieDirectionalG.value = 0.84;
+  skyMesh.cloudCoverage.value = 0.24;
+  skyMesh.cloudDensity.value = 0.32;
+  skyMesh.cloudElevation.value = 0.56;
   scene.add(skyMesh);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -84,18 +84,18 @@ export function createAtmosphereRig(
   let envRenderTarget: THREE.RenderTarget | null = null;
   let lastEnvPhase = -1;
 
-  const daySunColor = new THREE.Color(0xfff5e2);
+  const daySunColor = new THREE.Color(0xfff1d6);
   const duskSunColor = new THREE.Color(0xff9c52);
   const nightMoonColor = new THREE.Color(0x52d6c4);
 
-  const daySkyColor = new THREE.Color(0x3b84e6);
+  const daySkyColor = new THREE.Color(0x8ec4ff);
   const duskSkyColor = new THREE.Color(0xffab76);
   const nightSkyColor = new THREE.Color(0x1d5b75);
 
-  const dayGroundColor = new THREE.Color(0x233c1e);
+  const dayGroundColor = new THREE.Color(0x4b5b3d);
   const nightGroundColor = new THREE.Color(0x102422);
 
-  const dayHazeColor = new THREE.Color(0x2f6ec4);
+  const dayHazeColor = new THREE.Color(0x98c4eb);
   const duskHazeColor = new THREE.Color(0xe6a678);
   const nightHazeColor = new THREE.Color(0x10283d);
   const activeHazeColor = new THREE.Color().copy(dayHazeColor);
@@ -135,10 +135,10 @@ export function createAtmosphereRig(
 
     if (currentSkyPhase <= 0.6) {
       sunLight.color.copy(daySunColor).lerp(duskSunColor, duskFactor * 0.85);
-      sunLight.intensity = THREE.MathUtils.lerp(2.95, 1.50, currentSkyPhase / 0.6);
+      sunLight.intensity = THREE.MathUtils.lerp(3.15, 1.55, currentSkyPhase / 0.6);
     } else {
       sunLight.color.copy(duskSunColor).lerp(nightMoonColor, nightFactor);
-      sunLight.intensity = THREE.MathUtils.lerp(1.50, 1.02, nightFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(1.55, 1.04, nightFactor);
     }
 
     hemisphereLight.color
@@ -146,7 +146,7 @@ export function createAtmosphereRig(
       .lerp(duskSkyColor, duskFactor * 0.55)
       .lerp(nightSkyColor, nightFactor * 0.85);
     hemisphereLight.groundColor.copy(dayGroundColor).lerp(nightGroundColor, nightFactor);
-    hemisphereLight.intensity = THREE.MathUtils.lerp(0.36, 0.56, nightFactor);
+    hemisphereLight.intensity = THREE.MathUtils.lerp(0.96, 0.56, nightFactor);
 
     activeHazeColor
       .copy(dayHazeColor)
@@ -163,15 +163,15 @@ export function createAtmosphereRig(
       Math.max(sunDirWorld.y, -0.09),
       sunDirWorld.z
     ).normalize();
-    skyMesh.turbidity.value = THREE.MathUtils.lerp(0.45, 5.5, duskFactor);
-    skyMesh.rayleigh.value = THREE.MathUtils.lerp(0.72, 0.25, nightFactor);
-    skyMesh.mieCoefficient.value = THREE.MathUtils.lerp(0.0005, 0.010, duskFactor);
-    skyMesh.cloudCoverage.value = 0.0;
-    skyMesh.cloudDensity.value = 0.0;
+    skyMesh.turbidity.value = THREE.MathUtils.lerp(1.5, 5.5, duskFactor);
+    skyMesh.rayleigh.value = THREE.MathUtils.lerp(1.28, 0.32, nightFactor);
+    skyMesh.mieCoefficient.value = THREE.MathUtils.lerp(0.0022, 0.011, duskFactor);
+    skyMesh.cloudCoverage.value = THREE.MathUtils.lerp(0.24, 0.06, nightFactor);
+    skyMesh.cloudDensity.value = THREE.MathUtils.lerp(0.32, 0.10, nightFactor);
 
-    // Calibrated for Three.js r187 SkyMesh HDR luminance + AgX filmic tone mapping (cobalt alpine daylight & glowing aurora night)
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(0.62, 1.12, nightFactor);
-    scene.environmentIntensity = THREE.MathUtils.lerp(0.14, 0.24, nightFactor);
+    // Calibrated for Three.js r187 SkyMesh HDR luminance + AgX filmic tone mapping (photoreal alpine daylight & glowing aurora night)
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(0.76, 1.14, nightFactor);
+    scene.environmentIntensity = THREE.MathUtils.lerp(0.42, 0.28, nightFactor);
 
     if (Math.abs(currentSkyPhase - lastEnvPhase) > 0.06) {
       refreshEnvironment();

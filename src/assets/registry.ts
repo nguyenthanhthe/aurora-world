@@ -238,6 +238,20 @@ async function getGltfLoader() {
 async function defaultLoadGltf(url: string): Promise<THREE.Object3D> {
   const loader = await getGltfLoader();
   const gltf = await loader.loadAsync(url);
+  gltf.scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      const std = m as THREE.MeshStandardMaterial;
+      if (!std) continue;
+      for (const tex of [std.map, std.normalMap, std.roughnessMap, std.aoMap, std.metalnessMap, std.emissiveMap]) {
+        if (tex) {
+          tex.anisotropy = 8;
+        }
+      }
+    }
+  });
   return gltf.scene;
 }
 

@@ -93,7 +93,8 @@ export async function createAuroraRenderer(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   let activeCap = cfg.pixelRatioCap;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeCap));
+  let appliedPixelRatio = Math.min(window.devicePixelRatio || 1, activeCap);
+  renderer.setPixelRatio(appliedPixelRatio);
   renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
 
   await renderer.init();
@@ -103,13 +104,14 @@ export async function createAuroraRenderer(
 
   container.appendChild(renderer.domElement);
 
-  const sunLight = new THREE.DirectionalLight(0xfff5e4, 2.35);
+  const sunLight = new THREE.DirectionalLight(0xfff1d6, 3.15);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(cfg.shadowMapSize, cfg.shadowMapSize);
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 3200;
-  sunLight.shadow.bias = -0.00028;
-  sunLight.shadow.normalBias = 0.18;
+  sunLight.shadow.radius = 3.0;
+  sunLight.shadow.bias = -0.00035;
+  sunLight.shadow.normalBias = 0.24;
 
   const csmShadowNode = new CSMShadowNode(sunLight, {
     cascades: cfg.shadowCascades,
@@ -122,11 +124,19 @@ export async function createAuroraRenderer(
 
   let activePreset: QualityPreset = initialPreset;
 
+  const applyPixelRatioIfChanged = (scale: number) => {
+    const nextPr = Math.min(window.devicePixelRatio || 1, scale);
+    if (Math.abs(nextPr - appliedPixelRatio) >= 0.03) {
+      appliedPixelRatio = nextPr;
+      renderer.setPixelRatio(nextPr);
+    }
+  };
+
   const setQuality = (preset: QualityPreset) => {
     const next = QUALITY_PRESETS[preset];
     if (!next) return;
     activeCap = next.pixelRatioCap;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, activeCap));
+    applyPixelRatioIfChanged(activeCap);
     if (preset === activePreset) return;
     activePreset = preset;
 
@@ -150,7 +160,7 @@ export async function createAuroraRenderer(
   const setDynamicPixelRatio = (scale: number) => {
     const safeScale = Number.isFinite(scale) ? scale : activeCap;
     const clamped = Math.min(Math.max(safeScale, 0.65), activeCap);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, clamped));
+    applyPixelRatioIfChanged(clamped);
   };
 
   const resize = (width: number, height: number) => {

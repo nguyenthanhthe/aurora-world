@@ -387,20 +387,20 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
   group.name = 'AuroraHeroArchitecture';
 
   const marbleMat = new THREE.MeshStandardMaterial({
-    color: 0xe6dcc8,
-    roughness: 0.74,
-    metalness: 0.04,
+    color: 0xe3dccf,
+    roughness: 0.78,
+    metalness: 0.03,
   });
 
   const roofMat = new THREE.MeshStandardMaterial({
-    color: 0x8d958c,
-    roughness: 0.62,
+    color: 0x3a4f66,
+    roughness: 0.58,
     metalness: 0.14,
   });
 
   const recessMat = new THREE.MeshStandardMaterial({
-    color: 0x3b352c,
-    roughness: 0.92,
+    color: 0x1b232d,
+    roughness: 0.94,
     metalness: 0.02,
   });
 
@@ -474,6 +474,9 @@ export async function createAllHeroArchitecture(registry: AssetRegistry): Promis
               mat.emissive.setHex(0x56f0da);
             }
             citadelEmissiveMats.add(mat);
+          } else if (mat.metalness < 0.25) {
+            mat.roughness = Math.max(mat.roughness, 0.62);
+            mat.envMapIntensity = 0.85;
           }
         }
 

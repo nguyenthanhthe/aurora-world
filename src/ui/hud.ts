@@ -33,6 +33,8 @@ export class AuroraHud {
   private cinemaHidden = false;
   private lastToastLandmark: LandmarkId | null = null;
   private toastTimeoutId: number | null = null;
+  private lastCompassKey = '';
+  private lastStatusHtml = '';
 
   constructor(parent: HTMLElement, initialPreset: QualityPreset, callbacks: HudCallbacks) {
     this.root = document.createElement('div');
@@ -270,45 +272,53 @@ export class AuroraHud {
     const safeFlightSpeed = Number.isFinite(params.flightSpeed) ? params.flightSpeed : 0;
     const safeFps = Number.isFinite(params.fps) ? params.fps : 0;
 
-    // Render crisp compass cardinals + 11 landmark bearing pips
-    const cardinals: [number, string][] = [
-      [0, 'N'],
-      [45, 'NE'],
-      [90, 'E'],
-      [135, 'SE'],
-      [180, 'S'],
-      [225, 'SW'],
-      [270, 'W'],
-      [315, 'NW'],
-    ];
-    let html = '';
-    for (const [deg, label] of cardinals) {
-      let diff = ((deg - safeBearing + 540) % 360) - 180;
-      if (Math.abs(diff) <= 85) {
-        const pct = 50 + (diff / 170) * 100;
-        html += `<span class="compass-tick" style="left:${pct.toFixed(1)}%">${label}</span>`;
+    const compassKey = `${Math.round(safeBearing * 2)}:${Math.round(safeCamX / 20)}:${Math.round(safeCamZ / 20)}`;
+    if (compassKey !== this.lastCompassKey) {
+      this.lastCompassKey = compassKey;
+      // Render crisp compass cardinals + 11 landmark bearing pips
+      const cardinals: [number, string][] = [
+        [0, 'N'],
+        [45, 'NE'],
+        [90, 'E'],
+        [135, 'SE'],
+        [180, 'S'],
+        [225, 'SW'],
+        [270, 'W'],
+        [315, 'NW'],
+      ];
+      let html = '';
+      for (const [deg, label] of cardinals) {
+        let diff = ((deg - safeBearing + 540) % 360) - 180;
+        if (Math.abs(diff) <= 85) {
+          const pct = 50 + (diff / 170) * 100;
+          html += `<span class="compass-tick" style="left:${pct.toFixed(1)}%">${label}</span>`;
+        }
       }
-    }
-    for (const l of LANDMARKS) {
-      const dx = l.center[0] - safeCamX;
-      const dz = l.center[2] - safeCamZ;
-      const deg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
-      const diff = ((deg - safeBearing + 540) % 360) - 180;
-      if (Math.abs(diff) <= 82) {
-        const pct = 50 + (diff / 170) * 100;
-        html += `<span class="compass-pip" style="left:${pct.toFixed(1)}%"></span>`;
+      for (const l of LANDMARKS) {
+        const dx = l.center[0] - safeCamX;
+        const dz = l.center[2] - safeCamZ;
+        const deg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+        const diff = ((deg - safeBearing + 540) % 360) - 180;
+        if (Math.abs(diff) <= 82) {
+          const pct = 50 + (diff / 170) * 100;
+          html += `<span class="compass-pip" style="left:${pct.toFixed(1)}%"></span>`;
+        }
       }
+      this.compassTrack.innerHTML = html;
     }
-    this.compassTrack.innerHTML = html;
 
     const modeTag =
       params.mode === 'flight' ? `FLIGHT ${safeFlightSpeed} m/s` : 'WALK 1.75m';
-    this.statusPill.innerHTML = `
+    const nextStatusHtml = `
       <strong>${modeTag}</strong>
       <span>${Math.round(safeFps)} FPS</span>
       <span>${params.backend.toUpperCase()}</span>
       <span>TAB · ATLAS</span>
     `;
+    if (nextStatusHtml !== this.lastStatusHtml) {
+      this.lastStatusHtml = nextStatusHtml;
+      this.statusPill.innerHTML = nextStatusHtml;
+    }
   }
 
   dispose(): void {

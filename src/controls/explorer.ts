@@ -66,6 +66,7 @@ export class ExplorerController {
   private verticalVel = 0;
   private grounded = true;
   private bobTimer = 0;
+  private walkVel = new THREE.Vector3();
   private flightVel = new THREE.Vector3();
   private glide: VistaGlideState | null = null;
 
@@ -95,6 +96,7 @@ export class ExplorerController {
     this.pitch = pitch;
     this.bankRoll = 0;
     this.verticalVel = 0;
+    this.walkVel.set(0, 0, 0);
     this.flightVel.set(0, 0, 0);
     this.grounded = true;
     this.glide = null;
@@ -127,6 +129,7 @@ export class ExplorerController {
       elapsed: 0,
       duration: safeDuration,
     };
+    this.walkVel.set(0, 0, 0);
     this.flightVel.set(0, 0, 0);
     this.verticalVel = 0;
   }
@@ -137,6 +140,7 @@ export class ExplorerController {
     this.mode = mode;
     this.verticalVel = 0;
     this.bankRoll = 0;
+    this.walkVel.set(0, 0, 0);
     if (mode === 'flight') {
       // Gentle lift off when entering flight from ground
       this.camera.position.y += 2.2;
@@ -199,11 +203,15 @@ export class ExplorerController {
       return this.buildStepResult(false, 0);
     }
 
-    // Apply mouse look strictly when Pointer Lock is active
+    // Apply mouse look strictly when Pointer Lock is active (guard Windows/Chrome pointer-lock spike jumps)
     let yawTurnRate = 0;
     if (this.isPointerLocked) {
-      const lookX = Number.isFinite(input.lookDeltaX) ? input.lookDeltaX : 0;
-      const lookY = Number.isFinite(input.lookDeltaY) ? input.lookDeltaY : 0;
+      const lookX = Number.isFinite(input.lookDeltaX)
+        ? THREE.MathUtils.clamp(input.lookDeltaX, -260, 260)
+        : 0;
+      const lookY = Number.isFinite(input.lookDeltaY)
+        ? THREE.MathUtils.clamp(input.lookDeltaY, -260, 260)
+        : 0;
       const dyaw = -lookX * LOOK_SENSITIVITY;
       const dpitch = -lookY * LOOK_SENSITIVITY;
       this.yaw += dyaw;
@@ -234,8 +242,12 @@ export class ExplorerController {
       const maxSpd = input.sprint ? SPRINT_SPEED : WALK_SPEED;
       if (this.wishVec.lengthSq() > 0) {
         this.wishVec.normalize().multiplyScalar(maxSpd);
-        speed = maxSpd;
       }
+      this.walkVel.lerp(this.wishVec, Math.min(dt * 15, 1));
+      if (this.walkVel.lengthSq() < 0.01 && this.wishVec.lengthSq() === 0) {
+        this.walkVel.set(0, 0, 0);
+      }
+      speed = Math.hypot(this.walkVel.x, this.walkVel.z);
 
       if (this.isPointerLocked && input.up && this.grounded) {
         this.verticalVel = JUMP_VELOCITY;
@@ -244,8 +256,8 @@ export class ExplorerController {
 
       const prevPos: Vec3 = [this.camera.position.x, this.camera.position.y, this.camera.position.z];
       const desiredXZ: readonly [number, number] = [
-        prevPos[0] + this.wishVec.x * dt,
-        prevPos[2] + this.wishVec.z * dt,
+        prevPos[0] + this.walkVel.x * dt,
+        prevPos[2] + this.walkVel.z * dt,
       ];
 
       const resolved = resolveWalkMove(prevPos, desiredXZ, this.verticalVel, dt);

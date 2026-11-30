@@ -1,0 +1,423 @@
+{
+  "version": 1,
+  "worlds": [
+    {
+      "id": 1,
+      "name": "Genesis Ring Valley",
+      "subtitle": "Seven Concentric Arches & The Valley Palace",
+      "spz": "splats/world_01.spz",
+      "sizeMb": 8.43,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            2.60127329826355,
+            0
+          ],
+          "quaternion": [
+            0.0889575182396697,
+            3.12629204525057e-05,
+            -0.0003500431836648299,
+            0.9960353590315146
+          ]
+        },
+        "intrinsics": {
+          "cx": 264,
+          "cy": 351.9999694824219,
+          "fx": 1421.1221923828125,
+          "fy": 1419.5108642578125,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -0.3887943625450134,
+        0,
+        -113.0790023803711
+      ],
+      "viewsCount": 13,
+      "splatOpId": "4c712753990042ed909adab980cbe9f5"
+    },
+    {
+      "id": 2,
+      "name": "Cloudgate Sanctuary",
+      "subtitle": "Cliff-Carved Temple & Toroidal Sky Portal",
+      "spz": "splats/world_02.spz",
+      "sizeMb": 8.31,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            1.6907566785812378,
+            0
+          ],
+          "quaternion": [
+            0.10511706702936578,
+            -0.00045795963781762605,
+            0.0043324850423258265,
+            0.9944503115115768
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.0000305175781,
+          "fx": 1366.0738525390625,
+          "fy": 1364.9344482421875,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -1.711928129196167,
+        0,
+        -143.45736694335938
+      ],
+      "viewsCount": 7,
+      "splatOpId": "22314751aeaa4951af41f1590dc89f9a"
+    },
+    {
+      "id": 3,
+      "name": "Skywell Falls",
+      "subtitle": "Vertical Cloud Vortex & Multi-Tier Cascades",
+      "spz": "splats/world_03.spz",
+      "sizeMb": 7.89,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            30.391403198242188,
+            0
+          ],
+          "quaternion": [
+            0.019336690452094137,
+            0.00018102933305591738,
+            -0.009359799878867344,
+            0.9997692002542226
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.0000305175781,
+          "fx": 849.226806640625,
+          "fy": 848.5540161132812,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -0.5696417093276978,
+        0,
+        -177.52471923828125
+      ],
+      "viewsCount": 7,
+      "splatOpId": "07887541e87d4cfe9f5a6e4088e0931f"
+    },
+    {
+      "id": 4,
+      "name": "Perforated Titan Wall",
+      "subtitle": "Five Sky-Tunnels & The Hillside Village",
+      "spz": "splats/world_04.spz",
+      "sizeMb": 8.61,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            15.722474098205566,
+            0
+          ],
+          "quaternion": [
+            0.05925126658894901,
+            -0.005455367468699189,
+            0.09152150529217219,
+            0.9940238128145833
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.0000305175781,
+          "fx": 1236.1339111328125,
+          "fy": 1235.102783203125,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        3.234858512878418,
+        0,
+        -296.5631103515625
+      ],
+      "viewsCount": 7,
+      "splatOpId": "775f233e921e4cd5b9c389fb40089b35"
+    },
+    {
+      "id": 5,
+      "name": "Canopy Oculus",
+      "subtitle": "Limestone Arch Forest & Oculus Waterfall",
+      "spz": "splats/world_05.spz",
+      "sizeMb": 7.96,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            1.1921494007110596,
+            0
+          ],
+          "quaternion": [
+            0.17623609940353266,
+            -0.0019631941973019913,
+            0.010964509046064146,
+            0.9842848991409705
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.0000305175781,
+          "fx": 645.0924682617188,
+          "fy": 644.5543823242188,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        0.2855660915374756,
+        0,
+        -35.620304107666016
+      ],
+      "viewsCount": 7,
+      "splatOpId": "ca3a79a6bde5477893d913e6277db709"
+    },
+    {
+      "id": 6,
+      "name": "Horizon Ring & Cloud Cascade",
+      "subtitle": "Planetary Archway & The Basalt Mesa",
+      "spz": "splats/world_06.spz",
+      "sizeMb": 8.24,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            0.3341338038444519,
+            0
+          ],
+          "quaternion": [
+            0.12005347656981498,
+            -0.0018876352096812575,
+            0.015607609695172121,
+            0.9926429378766664
+          ]
+        },
+        "intrinsics": {
+          "cx": 264,
+          "cy": 352,
+          "fx": 1362.451904296875,
+          "fy": 1361.331787109375,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -1.0086373090744019,
+        0,
+        -48.92342758178711
+      ],
+      "viewsCount": 7,
+      "splatOpId": "1d6063713b3a49ada38ecb09c6e63e23"
+    },
+    {
+      "id": 7,
+      "name": "Crown Spire",
+      "subtitle": "Snow-Capped Peak & Halo Storm Column",
+      "spz": "splats/world_07.spz",
+      "sizeMb": 7.97,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            4.720953464508057,
+            0
+          ],
+          "quaternion": [
+            0.16288286848305628,
+            -0.005211016163338662,
+            0.03154858927179895,
+            0.9861271231338464
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.5,
+          "fx": 847.4766845703125,
+          "fy": 848.44091796875,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        8.597437858581543,
+        0,
+        -453.68817138671875
+      ],
+      "viewsCount": 7,
+      "splatOpId": "ce5b9ce5766b4901ad0afb0b7c816139"
+    },
+    {
+      "id": 8,
+      "name": "Aurora Citadel",
+      "subtitle": "Elevated Sky-Ring Hub & Atmospheric Engine",
+      "spz": "splats/world_08.spz",
+      "sizeMb": 8.59,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            39.249237060546875,
+            0
+          ],
+          "quaternion": [
+            0.008693943680048756,
+            9.470732713143983e-05,
+            -0.010892424786898055,
+            0.9999028760115015
+          ]
+        },
+        "intrinsics": {
+          "cx": 264,
+          "cy": 352,
+          "fx": 657.3538818359375,
+          "fy": 656.2345581054688,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        0.7418661117553711,
+        0,
+        -143.22987365722656
+      ],
+      "viewsCount": 7,
+      "splatOpId": "83c626df63e14dfd924f7bf874b80a89"
+    },
+    {
+      "id": 9,
+      "name": "Cloud Sea Bay",
+      "subtitle": "Terraced Cliff Cities & Surging Cloud Wave",
+      "spz": "splats/world_09.spz",
+      "sizeMb": 8.45,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            10.046533584594727,
+            0
+          ],
+          "quaternion": [
+            0.018508168559939205,
+            4.460735616531134e-05,
+            -0.0024097244957676017,
+            0.9998258042952258
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.0000305175781,
+          "fx": 1459.862060546875,
+          "fy": 1458.6444091796875,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -0.8501661419868469,
+        0,
+        -103.37606811523438
+      ],
+      "viewsCount": 7,
+      "splatOpId": "d82d11165fa447bc8e73b2150f4cf42f"
+    },
+    {
+      "id": 10,
+      "name": "Ribbed River Valley",
+      "subtitle": "Monumental Valley Ribs & The White Castle",
+      "spz": "splats/world_10.spz",
+      "sizeMb": 8.35,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            4.578123092651367,
+            0
+          ],
+          "quaternion": [
+            0.09966443714695103,
+            -0.002260548180673864,
+            0.022562801870473475,
+            0.9947626902240845
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352.0000305175781,
+          "fx": 946.0216674804688,
+          "fy": 945.232666015625,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -0.4066843092441559,
+        0,
+        -78.31764221191406
+      ],
+      "viewsCount": 7,
+      "splatOpId": "9b3fbb2891874aeca796d940488ff9a5"
+    },
+    {
+      "id": 11,
+      "name": "Window Monolith",
+      "subtitle": "Pierced Limestone Peak & Cloud Avalanche",
+      "spz": "splats/world_11.spz",
+      "sizeMb": 8.59,
+      "camera": {
+        "extrinsics": {
+          "coordinateSystem": "rub",
+          "position": [
+            0,
+            -2.6374099254608154,
+            0
+          ],
+          "quaternion": [
+            0.15643171929204702,
+            -0.00730041583164645,
+            0.04604246715998292,
+            0.9865880155089262
+          ]
+        },
+        "intrinsics": {
+          "cx": 264.5,
+          "cy": 352,
+          "fx": 1167.02978515625,
+          "fy": 1165.059814453125,
+          "height": 704,
+          "width": 528
+        }
+      },
+      "centroidWorld": [
+        -5.327967643737793,
+        0,
+        -316.9300231933594
+      ],
+      "viewsCount": 7,
+      "splatOpId": "20d2235609f848bab5f37326f9c5f09d"
+    }
+  ]
+}

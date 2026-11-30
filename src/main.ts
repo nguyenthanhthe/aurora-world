@@ -1,4 +1,5 @@
 import './ui/styles.css';
+import { bootstrapInfiniteSplatWorld } from './splats/auroraSplatWorld';
 import * as THREE from 'three/webgpu';
 import type { LandmarkId, MovementMode, QualityPreset, TelemetrySnapshot } from './types/world';
 import { AssetRegistry } from './assets/registry';
@@ -144,7 +145,7 @@ async function bootstrap(): Promise<void> {
 
   const soundscape = new AuroraSoundscape();
 
-  // Pre-warm shaders & GPU pipelines on the loading screen so first frames never stutter
+  // Pre-warm shaders & GPU pipelines on the loading screen so first frames & camera sweeps never stutter
   loading.setStage('Compiling WebGPU Shaders', 0.92);
   meadow.update(camera.position, 0);
   atmosphere.update(camera);
@@ -153,6 +154,13 @@ async function bootstrap(): Promise<void> {
   auroraCurtains.update(0, startSky);
   fleet.update(0.016, startSky);
   pipeline.update(camera);
+  if (typeof renderer.compileAsync === 'function') {
+    try {
+      await renderer.compileAsync(scene, camera);
+    } catch {
+      // Ignore compileAsync fallback on headless/mocked environments
+    }
+  }
   pipeline.render();
 
   let activeQuality: QualityPreset = qualityPreset;
@@ -398,6 +406,8 @@ async function bootstrap(): Promise<void> {
   let lastFrameTris = 0;
   let dynamicScale = 1.0;
   let adaptCooldown = 0;
+  let slowAdaptStreak = 0;
+  let fastAdaptStreak = 0;
 
   window.__AURORA_DEBUG__ = {
     getTelemetry: (): TelemetrySnapshot => ({
@@ -450,15 +460,28 @@ async function bootstrap(): Promise<void> {
       smoothedFrameMs = smoothedFrameMs * 0.9 + rawDt * 1000 * 0.1;
       adaptCooldown += rawDt;
     }
-    if (adaptCooldown > 1.5) {
+    if (adaptCooldown > 3.0) {
       adaptCooldown = 0;
       const presetCap = QUALITY_PRESETS[activeQuality].pixelRatioCap;
-      if (smoothedFrameMs > 21.5 && dynamicScale > 0.72) {
-        dynamicScale = Math.max(0.72, dynamicScale - 0.12);
-        rendererCtx.setDynamicPixelRatio(dynamicScale);
-      } else if (smoothedFrameMs < 14 && dynamicScale < presetCap) {
-        dynamicScale = Math.min(presetCap, dynamicScale + 0.08);
-        rendererCtx.setDynamicPixelRatio(dynamicScale);
+      if (smoothedFrameMs > 23.5) {
+        fastAdaptStreak = 0;
+        slowAdaptStreak += 1;
+        if (slowAdaptStreak >= 2 && dynamicScale > 0.72) {
+          slowAdaptStreak = 0;
+          dynamicScale = Math.max(0.72, dynamicScale - 0.10);
+          rendererCtx.setDynamicPixelRatio(dynamicScale);
+        }
+      } else if (smoothedFrameMs < 12.5) {
+        slowAdaptStreak = 0;
+        fastAdaptStreak += 1;
+        if (fastAdaptStreak >= 3 && dynamicScale < presetCap) {
+          fastAdaptStreak = 0;
+          dynamicScale = Math.min(presetCap, dynamicScale + 0.08);
+          rendererCtx.setDynamicPixelRatio(dynamicScale);
+        }
+      } else {
+        slowAdaptStreak = 0;
+        fastAdaptStreak = 0;
       }
     }
 
@@ -560,6 +583,13 @@ async function bootstrap(): Promise<void> {
   });
 }
 
-bootstrap().catch((err) => {
-  console.error('Aurora World initialization failed:', err);
-});
+const bootParams = new URLSearchParams(window.location.search);
+if (bootParams.get('legacy') === '1') {
+  bootstrap().catch((err) => {
+    console.error('Aurora World legacy initialization failed:', err);
+  });
+} else {
+  bootstrapInfiniteSplatWorld().catch((err) => {
+    console.error('Aurora World 3DGS initialization failed:', err);
+  });
+}
