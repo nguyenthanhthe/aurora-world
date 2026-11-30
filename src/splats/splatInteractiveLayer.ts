@@ -63,20 +63,12 @@ export class SplatInteractiveLayer {
   private readonly onRelicCollected: (label: string, totalCollected: number, totalRelics: number) => void;
 
   constructor(
-    scene: THREE.Scene,
+    _scene: THREE.Scene,
     onRelicCollected: (label: string, totalCollected: number, totalRelics: number) => void
   ) {
     this.onRelicCollected = onRelicCollected;
     this.group.name = 'splat-interactive-layer';
-    scene.add(this.group);
-
-    // Soft scene lights for 3D interactive meshes (SplatMesh is self-lit)
-    const hemi = new THREE.HemisphereLight(0xdff4ff, 0x3b5c42, 1.35);
-    const dir = new THREE.DirectionalLight(0xfff5e0, 1.5);
-    dir.position.set(40, 80, 30);
-    this.group.add(hemi, dir);
-
-    this.buildMotes();
+    // Pure Instagram 3DGS scenery mode: no synthetic gliders, rings, or floating meshes added to scene
   }
 
   async loadColliders(): Promise<void> {
@@ -130,150 +122,10 @@ export class SplatInteractiveLayer {
     return this.collectedRelics.size;
   }
 
-  setActiveWorld(worldId: LandmarkId, origin: THREE.Vector3, scaleD: number): void {
+  setActiveWorld(worldId: LandmarkId, origin: THREE.Vector3, _scaleD: number): void {
     this.activeEntry = this.colliders[String(worldId)] ?? null;
     this.originCenter.copy(origin);
     this.clearWorldEntities();
-
-    if (!this.activeEntry) return;
-
-    // 1. Subtle ethereal 3D Horizon Portal Gate (delicate holographic ring that never blocks the vista)
-    const [px, py, pz] = this.activeEntry.portalPos;
-    const portalRadius = THREE.MathUtils.clamp(scaleD * 0.018, 0.9, 1.9);
-    this.portalGroup = new THREE.Group();
-    this.portalGroup.position.set(px, py - 1.2, pz);
-
-    const outerGeo = new THREE.TorusGeometry(portalRadius, portalRadius * 0.026, 12, 48);
-    const outerMat = new THREE.MeshBasicMaterial({
-      color: 0x7ef5e4,
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    this.portalOuter = new THREE.Mesh(outerGeo, outerMat);
-
-    const innerGeo = new THREE.TorusGeometry(portalRadius * 0.82, portalRadius * 0.014, 10, 40);
-    const innerMat = new THREE.MeshBasicMaterial({
-      color: 0xffe49e,
-      transparent: true,
-      opacity: 0.36,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    this.portalInner = new THREE.Mesh(innerGeo, innerMat);
-
-    const coreGeo = new THREE.CircleGeometry(portalRadius * 0.78, 32);
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0x9efcf0,
-      transparent: true,
-      opacity: 0.09,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const core = new THREE.Mesh(coreGeo, coreMat);
-
-    this.portalGroup.add(this.portalOuter, this.portalInner, core);
-    this.group.add(this.portalGroup);
-
-    // 2. Interactive Relic Crystal Beacons anchored on real 3DGS terrain
-    const relicRadius = THREE.MathUtils.clamp(scaleD * 0.008, 0.32, 0.78);
-    const crystalGeo = new THREE.OctahedronGeometry(relicRadius, 0);
-    const haloGeo = new THREE.RingGeometry(relicRadius * 1.25, relicRadius * 1.5, 24);
-    haloGeo.rotateX(-Math.PI / 2);
-
-    for (const r of this.activeEntry.relics) {
-      const done = this.collectedRelics.has(r.id);
-      const mat = new THREE.MeshStandardMaterial({
-        color: done ? 0xffd166 : 0x67f3dc,
-        emissive: done ? 0xffaa2b : 0x18c4b0,
-        emissiveIntensity: done ? 1.2 : 0.85,
-        metalness: 0.3,
-        roughness: 0.15,
-        transparent: true,
-        opacity: 0.76,
-      });
-      const mesh = new THREE.Mesh(crystalGeo, mat);
-      mesh.position.set(r.pos[0], r.pos[1], r.pos[2]);
-      mesh.userData = { relicId: r.id };
-
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: done ? 0xffd166 : 0x67f3dc,
-        transparent: true,
-        opacity: 0.34,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
-      const halo = new THREE.Mesh(haloGeo, haloMat);
-      halo.position.set(r.pos[0], r.pos[1] - relicRadius * 1.1, r.pos[2]);
-
-      this.group.add(mesh, halo);
-      this.relics.push({ id: r.id, label: r.label, mesh, halo, baseY: r.pos[1], activated: done });
-    }
-
-    // 3. Autonomous Sky Gliders orbiting inside the 3DGS sky/arches
-    for (let i = 0; i < 2; i++) {
-      const glider = this.createGliderMesh(THREE.MathUtils.clamp(scaleD * 0.025, 1.0, 2.8));
-      this.group.add(glider);
-      this.gliders.push({
-        group: glider,
-        phase: i * Math.PI + 0.6,
-        radius: scaleD * (0.34 + i * 0.14),
-        height: origin.y + scaleD * (0.16 + i * 0.09),
-        speed: 0.16 - i * 0.04,
-      });
-    }
-  }
-
-  private createGliderMesh(scale: number): THREE.Group {
-    const g = new THREE.Group();
-    const bodyGeo = new THREE.ConeGeometry(scale * 0.22, scale * 1.6, 5);
-    bodyGeo.rotateX(Math.PI / 2);
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xf4f8ff,
-      emissive: 0x3b6e8c,
-      emissiveIntensity: 0.35,
-      metalness: 0.55,
-      roughness: 0.25,
-    });
-    const wingGeo = new THREE.BoxGeometry(scale * 2.2, scale * 0.06, scale * 0.42);
-    const wingMat = new THREE.MeshStandardMaterial({
-      color: 0xe6f2ff,
-      metalness: 0.45,
-      roughness: 0.3,
-    });
-    const tailGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(scale * 0.16, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0x67f3dc })
-    );
-    tailGlow.position.set(0, 0, scale * 0.85);
-    g.add(new THREE.Mesh(bodyGeo, bodyMat), new THREE.Mesh(wingGeo, wingMat), tailGlow);
-    return g;
-  }
-
-  private buildMotes(): void {
-    const count = 160;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 44;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 18;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 44;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      color: 0xfff8dc,
-      size: 0.14,
-      transparent: true,
-      opacity: 0.52,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    this.motes = new THREE.Points(geo, mat);
-    this.motes.frustumCulled = false;
-    this.group.add(this.motes);
   }
 
   spawnLantern(camera: THREE.PerspectiveCamera): void {

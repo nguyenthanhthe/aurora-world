@@ -155,12 +155,10 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
       <span class="portal-index" data-pidx>01 / 11</span>
       <strong class="portal-title" data-pname>Genesis Ring Valley</strong>
     </div>
-    <button type="button" class="portal-btn portal-btn-primary" data-next title="Next Portal (] or Enter)">Next →</button>
-    <button type="button" class="portal-btn" data-mode title="Toggle Walk / Fly Physics (F)">Walk</button>
-    <button type="button" class="portal-btn" data-lantern title="Launch Floating Aurora Lantern (G)">✦ Orb</button>
+    <button type="button" class="portal-btn portal-btn-primary" data-next title="Next World (] or Enter)">Next →</button>
+    <button type="button" class="portal-btn" data-mode title="Toggle Fly / Walk (F)">Fly</button>
     <button type="button" class="portal-btn portal-btn-primary" data-citadel title="Jump to 20-View 360° Walkable Aurora Citadel">★ 360° Citadel</button>
     <button type="button" class="portal-btn" data-tour title="Toggle Infinite Auto-Journey (J)">∞ Tour</button>
-    <span class="portal-index" data-relics style="padding:0 4px;white-space:nowrap;">✦ 0/33</span>
   `;
   root.appendChild(portalDock);
 
@@ -169,10 +167,8 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
   const prevBtn = portalDock.querySelector<HTMLButtonElement>('[data-prev]')!;
   const nextBtn = portalDock.querySelector<HTMLButtonElement>('[data-next]')!;
   const modeBtn = portalDock.querySelector<HTMLButtonElement>('[data-mode]')!;
-  const lanternBtn = portalDock.querySelector<HTMLButtonElement>('[data-lantern]')!;
   const citadelBtn = portalDock.querySelector<HTMLButtonElement>('[data-citadel]')!;
   const tourBtn = portalDock.querySelector<HTMLButtonElement>('[data-tour]')!;
-  const relicsEl = portalDock.querySelector<HTMLElement>('[data-relics]')!;
 
   // State
   let activeWorldId: LandmarkId = startWorldId;
@@ -186,18 +182,15 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
   let autoCycleSky = false;
   let infiniteTour = false;
   let tourElapsed = 0;
-  let mode: MovementMode = 'walk';
+  let mode: MovementMode = 'flight';
   const EYE_HEIGHT = 1.75;
   let verticalVel = 0;
   let grounded = true;
   let walkCycle = 0;
   let dragMovedPx = 0;
 
-  const interactive = new SplatInteractiveLayer(scene, (_label, collected, total) => {
-    relicsEl.textContent = `✦ ${collected}/${total}`;
-  });
+  const interactive = new SplatInteractiveLayer(scene, () => {});
   await interactive.loadColliders();
-  relicsEl.textContent = `✦ 0/${interactive.getTotalRelicsCount()}`;
 
   // Camera state (smooth inertial free exploration)
   const camPos = new THREE.Vector3();
@@ -389,7 +382,6 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
   prevBtn.addEventListener('click', () => stepWorld(-1));
   nextBtn.addEventListener('click', () => stepWorld(1));
   modeBtn.addEventListener('click', toggleMode);
-  lanternBtn.addEventListener('click', () => interactive.spawnLantern(camera));
   citadelBtn.addEventListener('click', () => void loadWorld(8, true));
   tourBtn.addEventListener('click', toggleTour);
 

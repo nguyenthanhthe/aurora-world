@@ -6,7 +6,7 @@
       "name": "Genesis Ring Valley",
       "subtitle": "Seven Concentric Arches & The Valley Palace",
       "spz": "splats/world_01.spz",
-      "sizeMb": 8.43,
+      "sizeMb": 7.4,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -44,7 +44,7 @@
       "name": "Cloudgate Sanctuary",
       "subtitle": "Cliff-Carved Temple & Toroidal Sky Portal",
       "spz": "splats/world_02.spz",
-      "sizeMb": 8.31,
+      "sizeMb": 5.88,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -82,7 +82,7 @@
       "name": "Skywell Falls",
       "subtitle": "Vertical Cloud Vortex & Multi-Tier Cascades",
       "spz": "splats/world_03.spz",
-      "sizeMb": 7.89,
+      "sizeMb": 5.81,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -112,15 +112,15 @@
         0,
         -177.52471923828125
       ],
-      "viewsCount": 7,
-      "splatOpId": "07887541e87d4cfe9f5a6e4088e0931f"
+      "viewsCount": 4,
+      "splatOpId": "da0be22ba6b14e38ae94092399cee102"
     },
     {
       "id": 4,
       "name": "Perforated Titan Wall",
       "subtitle": "Five Sky-Tunnels & The Hillside Village",
       "spz": "splats/world_04.spz",
-      "sizeMb": 8.61,
+      "sizeMb": 7.01,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -158,7 +158,7 @@
       "name": "Canopy Oculus",
       "subtitle": "Limestone Arch Forest & Oculus Waterfall",
       "spz": "splats/world_05.spz",
-      "sizeMb": 7.96,
+      "sizeMb": 5.72,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -188,15 +188,15 @@
         0,
         -35.620304107666016
       ],
-      "viewsCount": 7,
-      "splatOpId": "ca3a79a6bde5477893d913e6277db709"
+      "viewsCount": 4,
+      "splatOpId": "85a2108a6db745b8b44ff1c1e17dee72"
     },
     {
       "id": 6,
       "name": "Horizon Ring & Cloud Cascade",
       "subtitle": "Planetary Archway & The Basalt Mesa",
       "spz": "splats/world_06.spz",
-      "sizeMb": 8.24,
+      "sizeMb": 6.01,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -234,7 +234,7 @@
       "name": "Crown Spire",
       "subtitle": "Snow-Capped Peak & Halo Storm Column",
       "spz": "splats/world_07.spz",
-      "sizeMb": 7.97,
+      "sizeMb": 3.94,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -264,15 +264,15 @@
         0,
         -453.68817138671875
       ],
-      "viewsCount": 7,
-      "splatOpId": "ce5b9ce5766b4901ad0afb0b7c816139"
+      "viewsCount": 4,
+      "splatOpId": "9767815164f44a0db5e2374e428d7aa9"
     },
     {
       "id": 8,
       "name": "Aurora Citadel",
       "subtitle": "Deep 360\u00b0 Walkable Sky-Ring Hub (20-View)",
       "spz": "splats/world_08.spz",
-      "sizeMb": 8.61,
+      "sizeMb": 6.28,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -311,7 +311,7 @@
       "name": "Cloud Sea Bay",
       "subtitle": "Terraced Cliff Cities & Surging Cloud Wave",
       "spz": "splats/world_09.spz",
-      "sizeMb": 8.45,
+      "sizeMb": 6.71,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -349,7 +349,7 @@
       "name": "Ribbed River Valley",
       "subtitle": "Monumental Valley Ribs & The White Castle",
       "spz": "splats/world_10.spz",
-      "sizeMb": 8.35,
+      "sizeMb": 7.03,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -387,7 +387,7 @@
       "name": "Window Monolith",
       "subtitle": "Pierced Limestone Peak & Cloud Avalanche",
       "spz": "splats/world_11.spz",
-      "sizeMb": 8.59,
+      "sizeMb": 6.7,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
