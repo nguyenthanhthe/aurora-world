@@ -4,6 +4,7 @@ import type { LandmarkId, MovementMode, QualityPreset, TelemetrySnapshot } from 
 import { AuroraSoundscape } from '../audio/soundscape';
 import { AuroraHud } from '../ui/hud';
 import { LoadingOverlay } from '../ui/loading';
+import { SplatInteractiveLayer } from './splatInteractiveLayer';
 
 export interface SplatWorldCameraSpec {
   readonly extrinsics: {
@@ -31,6 +32,7 @@ export interface SplatWorldEntry {
   readonly centroidWorld: readonly [number, number, number];
   readonly viewsCount: number;
   readonly splatOpId: string;
+  readonly deepWalk?: boolean;
 }
 
 export interface SplatWorldManifest {
@@ -153,8 +155,12 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
       <span class="portal-index" data-pidx>01 / 11</span>
       <strong class="portal-title" data-pname>Genesis Ring Valley</strong>
     </div>
-    <button type="button" class="portal-btn portal-btn-primary" data-next title="Next Portal (] or Enter)">Next Portal →</button>
+    <button type="button" class="portal-btn portal-btn-primary" data-next title="Next Portal (] or Enter)">Next →</button>
+    <button type="button" class="portal-btn" data-mode title="Toggle Walk / Fly Physics (F)">Walk</button>
+    <button type="button" class="portal-btn" data-lantern title="Launch Floating Aurora Lantern (G)">✦ Orb</button>
+    <button type="button" class="portal-btn portal-btn-primary" data-citadel title="Jump to 20-View 360° Walkable Aurora Citadel">★ 360° Citadel</button>
     <button type="button" class="portal-btn" data-tour title="Toggle Infinite Auto-Journey (J)">∞ Tour</button>
+    <span class="portal-index" data-relics style="padding:0 4px;white-space:nowrap;">✦ 0/33</span>
   `;
   root.appendChild(portalDock);
 
@@ -162,20 +168,36 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
   const pNameEl = portalDock.querySelector<HTMLElement>('[data-pname]')!;
   const prevBtn = portalDock.querySelector<HTMLButtonElement>('[data-prev]')!;
   const nextBtn = portalDock.querySelector<HTMLButtonElement>('[data-next]')!;
+  const modeBtn = portalDock.querySelector<HTMLButtonElement>('[data-mode]')!;
+  const lanternBtn = portalDock.querySelector<HTMLButtonElement>('[data-lantern]')!;
+  const citadelBtn = portalDock.querySelector<HTMLButtonElement>('[data-citadel]')!;
   const tourBtn = portalDock.querySelector<HTMLButtonElement>('[data-tour]')!;
+  const relicsEl = portalDock.querySelector<HTMLElement>('[data-relics]')!;
 
   // State
   let activeWorldId: LandmarkId = startWorldId;
   let activeBasis: WorldFrameBasis = computeBasis(
     worldsById.get(startWorldId) ?? manifest.worlds[0]
   );
+  let activeDeepWalk = Boolean((worldsById.get(startWorldId) ?? manifest.worlds[0]).deepWalk);
   let activeSplat: SplatMesh | null = null;
   let isTransitioning = false;
   let worldEntered = false;
   let autoCycleSky = false;
   let infiniteTour = false;
   let tourElapsed = 0;
-  let mode: MovementMode = 'flight';
+  let mode: MovementMode = 'walk';
+  const EYE_HEIGHT = 1.75;
+  let verticalVel = 0;
+  let grounded = true;
+  let walkCycle = 0;
+  let dragMovedPx = 0;
+
+  const interactive = new SplatInteractiveLayer(scene, (_label, collected, total) => {
+    relicsEl.textContent = `✦ ${collected}/${total}`;
+  });
+  await interactive.loadColliders();
+  relicsEl.textContent = `✦ 0/${interactive.getTotalRelicsCount()}`;
 
   // Camera state (smooth inertial free exploration)
   const camPos = new THREE.Vector3();
@@ -272,11 +294,20 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
       activeSplat = nextSplat;
       scene.add(activeSplat);
       activeWorldId = id;
+      activeDeepWalk = Boolean(entry.deepWalk);
       activeBasis = computeBasis(entry);
+      interactive.setActiveWorld(id, activeBasis.origin, activeBasis.scaleD);
       resetCameraToBasis(activeBasis);
+      verticalVel = 0;
+      grounded = true;
+      if (mode === 'walk') {
+        const gY = interactive.sampleGroundY(id, camPos.x, camPos.z, activeBasis.origin.y - EYE_HEIGHT);
+        camPos.y = gY + EYE_HEIGHT;
+        camera.position.copy(camPos);
+      }
       applySkyMood(skyPhase);
 
-      pIdxEl.textContent = `${String(id).padStart(2, '0')} / ${manifest.worlds.length}`;
+      pIdxEl.textContent = `${String(id).padStart(2, '0')} / ${manifest.worlds.length}${activeDeepWalk ? ' · 360°' : ''}`;
       pNameEl.textContent = entry.name;
       if (worldEntered) {
         hud.showLandmarkToast(id);
@@ -348,8 +379,18 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
   hud.syncSkyPhase(skyPhase);
   hud.setResumeHintVisible(false);
 
+  const toggleMode = () => {
+    mode = mode === 'walk' ? 'flight' : 'walk';
+    verticalVel = 0;
+    modeBtn.textContent = mode === 'walk' ? 'Walk' : 'Fly';
+    modeBtn.setAttribute('aria-pressed', String(mode === 'flight'));
+  };
+
   prevBtn.addEventListener('click', () => stepWorld(-1));
   nextBtn.addEventListener('click', () => stepWorld(1));
+  modeBtn.addEventListener('click', toggleMode);
+  lanternBtn.addEventListener('click', () => interactive.spawnLantern(camera));
+  citadelBtn.addEventListener('click', () => void loadWorld(8, true));
   tourBtn.addEventListener('click', toggleTour);
 
   // Load initial world BEFORE hiding loading screen
@@ -413,6 +454,18 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
       toggleTour();
       return;
     }
+    if (e.code === 'KeyF' && !e.repeat) {
+      toggleMode();
+      return;
+    }
+    if (e.code === 'KeyG' && !e.repeat) {
+      interactive.spawnLantern(camera);
+      return;
+    }
+    if (e.code === 'Space' && !e.repeat && mode === 'walk' && grounded) {
+      verticalVel = 7.4;
+      grounded = false;
+    }
     if ((e.code === 'BracketRight' || e.code === 'Enter') && !e.repeat) {
       stepWorld(1);
       return;
@@ -456,6 +509,7 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
     if (!worldEntered || hud.isDrawerOpen()) return;
     void soundscape.unlock();
     isDragging = true;
+    dragMovedPx = 0;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
     renderer.domElement.setPointerCapture?.(e.pointerId);
@@ -465,25 +519,37 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
     if (!isDragging) return;
     const dx = THREE.MathUtils.clamp(e.clientX - lastPointerX, -180, 180);
     const dy = THREE.MathUtils.clamp(e.clientY - lastPointerY, -180, 180);
+    dragMovedPx += Math.hypot(dx, dy);
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
-    targetYaw = THREE.MathUtils.clamp(
-      targetYaw - dx * 0.0026,
-      activeBasis.defaultYaw - 0.58,
-      activeBasis.defaultYaw + 0.58
-    );
-    targetPitch = THREE.MathUtils.clamp(
-      targetPitch - dy * 0.0022,
-      activeBasis.defaultPitch - 0.34,
-      activeBasis.defaultPitch + 0.36
-    );
+    if (activeDeepWalk) {
+      // Full 360-degree look unlocked in 20-view Deep Walkable Citadel!
+      targetYaw -= dx * 0.003;
+      targetPitch = THREE.MathUtils.clamp(targetPitch - dy * 0.0026, -0.82, 0.92);
+    } else {
+      targetYaw = THREE.MathUtils.clamp(
+        targetYaw - dx * 0.0026,
+        activeBasis.defaultYaw - 0.65,
+        activeBasis.defaultYaw + 0.65
+      );
+      targetPitch = THREE.MathUtils.clamp(
+        targetPitch - dy * 0.0022,
+        activeBasis.defaultPitch - 0.36,
+        activeBasis.defaultPitch + 0.4
+      );
+    }
   });
 
-  const endDrag = () => {
+  const endDrag = (e?: PointerEvent) => {
+    if (isDragging && e && dragMovedPx < 6 && worldEntered && !hud.isDrawerOpen()) {
+      interactive.tryInteractAtScreen(e.clientX, e.clientY, camera);
+    }
     isDragging = false;
   };
   renderer.domElement.addEventListener('pointerup', endDrag);
-  renderer.domElement.addEventListener('pointercancel', endDrag);
+  renderer.domElement.addEventListener('pointercancel', () => {
+    isDragging = false;
+  });
 
   renderer.domElement.addEventListener(
     'wheel',
@@ -571,15 +637,23 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
     pitch = THREE.MathUtils.lerp(pitch, targetPitch, lookLerp);
 
     const D = activeBasis.scaleD;
-    const moveSpeed = D * (keys.sprint ? 0.24 : 0.12);
+    const moveSpeed = mode === 'walk'
+      ? THREE.MathUtils.clamp(D * (keys.sprint ? 0.14 : 0.075), 5.0, 18.0)
+      : D * (keys.sprint ? 0.24 : 0.12);
+
+    // Move along the player's actual look yaw (true first-person Walk/Fly)
+    const viewFwdX = -Math.sin(yaw);
+    const viewFwdZ = -Math.cos(yaw);
+    const viewRightX = Math.cos(yaw);
+    const viewRightZ = -Math.sin(yaw);
 
     wishVec.set(0, 0, 0);
     if (worldEntered && !hud.isDrawerOpen()) {
       const fwdIn = (keys.forward ? 1 : 0) - (keys.backward ? 1 : 0);
       const rightIn = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      const upIn = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-      wishVec.addScaledVector(activeBasis.horizForward, fwdIn);
-      wishVec.addScaledVector(activeBasis.horizRight, rightIn);
+      const upIn = mode === 'flight' ? (keys.up ? 1 : 0) - (keys.down ? 1 : 0) : 0;
+      wishVec.x += viewFwdX * fwdIn + viewRightX * rightIn;
+      wishVec.z += viewFwdZ * fwdIn + viewRightZ * rightIn;
       wishVec.y += upIn * 0.7;
       if (wishVec.lengthSq() > 0) {
         wishVec.normalize().multiplyScalar(moveSpeed);
@@ -598,36 +672,85 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
       }
     }
 
-    camVel.lerp(wishVec, Math.min(dt * 6.5, 1));
-    camPos.addScaledVector(camVel, dt);
+    camVel.lerp(wishVec, Math.min(dt * 7.5, 1));
+    const nextX = camPos.x + camVel.x * dt;
+    const nextZ = camPos.z + camVel.z * dt;
+    const fallbackFloor = activeBasis.origin.y - EYE_HEIGHT;
 
-    // Compute local offsets relative to world origin & enforce soft exploration bounds
+    if (mode === 'walk') {
+      if (interactive.canWalkStep(activeWorldId, camPos.x, camPos.z, nextX, nextZ, fallbackFloor)) {
+        camPos.x = nextX;
+        camPos.z = nextZ;
+      } else {
+        camVel.x *= 0.2;
+        camVel.z *= 0.2;
+      }
+      const groundY = interactive.sampleGroundY(activeWorldId, camPos.x, camPos.z, fallbackFloor);
+      const targetEyeY = groundY + EYE_HEIGHT;
+      if (!grounded || camPos.y > targetEyeY + 0.08) {
+        verticalVel -= 18.0 * dt;
+        camPos.y += verticalVel * dt;
+        if (camPos.y <= targetEyeY) {
+          camPos.y = targetEyeY;
+          verticalVel = 0;
+          grounded = true;
+        }
+      } else {
+        camPos.y = THREE.MathUtils.lerp(camPos.y, targetEyeY, Math.min(dt * 12, 1));
+        grounded = true;
+      }
+    } else {
+      camPos.x = nextX;
+      camPos.z = nextZ;
+      camPos.y += camVel.y * dt;
+    }
+
+    // Compute local offsets relative to world origin & enforce exploration bounds
     relVec.copy(camPos).sub(activeBasis.origin);
     let fwdDist = relVec.dot(activeBasis.horizForward);
     let rightDist = relVec.dot(activeBasis.horizRight);
     let upDist = relVec.y;
 
-    // Infinite Horizon Portal: flying deep forward smoothly warps into the next connected world!
-    if (fwdDist > D * 0.36 && !isTransitioning && portalCooldown <= 0) {
-      stepWorld(1);
+    const maxFwd = activeDeepWalk ? D * 0.62 : D * 0.38;
+    const minFwd = activeDeepWalk ? -D * 0.28 : -D * 0.08;
+    const maxRight = activeDeepWalk ? D * 0.45 : D * 0.24;
+    const minUp = activeDeepWalk ? -D * 0.14 : -D * 0.08;
+    const maxUp = activeDeepWalk ? D * 0.36 : D * 0.22;
+
+    fwdDist = THREE.MathUtils.clamp(fwdDist, minFwd, maxFwd);
+    rightDist = THREE.MathUtils.clamp(rightDist, -maxRight, maxRight);
+    if (mode === 'flight') {
+      upDist = THREE.MathUtils.clamp(upDist, minUp, maxUp);
     }
 
-    fwdDist = THREE.MathUtils.clamp(fwdDist, -D * 0.08, D * 0.38);
-    rightDist = THREE.MathUtils.clamp(rightDist, -D * 0.24, D * 0.24);
-    upDist = THREE.MathUtils.clamp(upDist, -D * 0.02, D * 0.22);
-
+    const clampedY = mode === 'walk' ? camPos.y : activeBasis.origin.y + upDist;
     camPos
       .copy(activeBasis.origin)
       .addScaledVector(activeBasis.horizForward, fwdDist)
       .addScaledVector(activeBasis.horizRight, rightDist);
-    camPos.y = activeBasis.origin.y + upDist;
+    camPos.y = clampedY;
 
-    // Subtle organic camera hover when standing still so the photorealistic world feels alive
-    const idleBreathY = Math.sin(simTime * 0.85) * 0.04;
-    const idleBreathX = Math.cos(simTime * 0.55) * 0.03;
-    camera.position.set(camPos.x + idleBreathX, camPos.y + idleBreathY, camPos.z);
+    // Organic footstep bobbing in Walk mode, or gentle hover breath when idle
+    const horizSpeed = Math.hypot(camVel.x, camVel.z);
+    if (mode === 'walk' && grounded && horizSpeed > 0.4) {
+      walkCycle += dt * (4.8 + horizSpeed * 0.22);
+    }
+    const bobY = mode === 'walk' && grounded && horizSpeed > 0.4
+      ? Math.sin(walkCycle * 2) * 0.065
+      : Math.sin(simTime * 0.85) * 0.035;
+    const bobX = mode === 'walk' && grounded && horizSpeed > 0.4
+      ? Math.cos(walkCycle) * 0.03
+      : Math.cos(simTime * 0.55) * 0.02;
+
+    camera.position.set(camPos.x + bobX, camPos.y + bobY, camPos.z);
     eulerScratch.set(pitch, yaw, 0, 'YXZ');
     camera.quaternion.setFromEuler(eulerScratch);
+
+    // Update depth-occluded 3D interactive entities (portal ring, relics, gliders, lanterns)
+    const { enteredPortal } = interactive.update(dt, simTime, camera);
+    if (enteredPortal && !isTransitioning && portalCooldown <= 0) {
+      stepWorld(1);
+    }
 
     soundscape.update(camera.position.y + 40, camVel.length() * 6, skyPhase, 180, {
       distance: 999,
@@ -660,6 +783,7 @@ export async function bootstrapInfiniteSplatWorld(): Promise<void> {
 
   window.addEventListener('pagehide', () => {
     activeSplat?.dispose();
+    interactive.dispose();
     hud.dispose();
     soundscape.dispose();
     renderer.dispose();

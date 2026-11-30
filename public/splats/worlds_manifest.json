@@ -270,9 +270,9 @@
     {
       "id": 8,
       "name": "Aurora Citadel",
-      "subtitle": "Elevated Sky-Ring Hub & Atmospheric Engine",
+      "subtitle": "Deep 360\u00b0 Walkable Sky-Ring Hub (20-View)",
       "spz": "splats/world_08.spz",
-      "sizeMb": 8.59,
+      "sizeMb": 8.61,
       "camera": {
         "extrinsics": {
           "coordinateSystem": "rub",
@@ -302,8 +302,9 @@
         0,
         -143.22987365722656
       ],
-      "viewsCount": 7,
-      "splatOpId": "83c626df63e14dfd924f7bf874b80a89"
+      "viewsCount": 20,
+      "splatOpId": "26626ba281934f51bb245947a223b6fb",
+      "deepWalk": true
     },
     {
       "id": 9,
