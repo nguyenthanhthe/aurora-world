@@ -484,3 +484,37 @@ canvas {
 .drawer-credit a:hover {
   text-decoration: underline;
 }
+
+.ue5-gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ue5-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 0.64rem;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.ue5-thumb:hover {
+  border-color: rgba(103, 243, 220, 0.45);
+  background: rgba(103, 243, 220, 0.1);
+  color: var(--text-main);
+}
+
+.ue5-thumb img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+}

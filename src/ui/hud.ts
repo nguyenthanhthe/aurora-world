@@ -93,6 +93,20 @@ export class AuroraHud {
           <div class="vista-grid" data-vistas></div>
         </div>
 
+        <div class="control-group" data-ue5-showcase>
+          <div class="control-row"><span>UE 5.8 Studio Hero Renders</span></div>
+          <div class="ue5-gallery">
+            <a class="ue5-thumb" href="./assets/ue5/studio_hero_slide1_genesis_rings.webp" target="_blank" rel="noopener noreferrer">
+              <img src="./assets/ue5/studio_hero_slide1_genesis_rings.webp" alt="UE 5.8 Slide 1 Genesis Ring Valley" loading="lazy" />
+              <span>Slide 1 · 20K+ HISM Forest</span>
+            </a>
+            <a class="ue5-thumb" href="./assets/ue5/studio_hero_slide7_crown_spire.webp" target="_blank" rel="noopener noreferrer">
+              <img src="./assets/ue5/studio_hero_slide7_crown_spire.webp" alt="UE 5.8 Slide 7 Crown Spire" loading="lazy" />
+              <span>Slide 7 · Planar Water &amp; VDB Sky</span>
+            </a>
+          </div>
+        </div>
+
         <div class="keybinds-note">
           WASD Move · Mouse Look · F Walk/Fly · Scroll Speed · 1–9/0/- Vistas · H Cinema Mode · P Snapshot
         </div>

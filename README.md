@@ -9,6 +9,18 @@ A GPU-accelerated, browser-native continuous `6 km × 6 km` 3D open-world visual
 - **Bundled CC0 PBR Triplanar Terrain:** Real Poly Haven CC0 scanned rock, alpine grass, snow, and water normal textures (~5.8 MB) blended triplanarly via TSL `triplanarTextures` with drop-in `.glb` hero model override slots in `public/assets/manifest.json`.
 - **Living World:** Strictly downhill hydrology (`#8 → #10 → #3 → #9` + tributaries), multi-tier waterfalls, GPU-instanced wind-swaying meadows & multi-biome forests, 3-class starship fleet flying verified arch-clearing Catmull-Rom corridors, and zero-dependency procedural Web Audio.
 
+## UE 5.8 Studio Hero Showcase (Pass 12)
+
+Companion Unreal Engine 5.8.4 + Blender 5.3 pipeline (`scripts/ue5_blender/`) orchestrated via [`EpicGames/BlenderTools`](https://github.com/EpicGames/BlenderTools) remote execution & `unreal-mcp`:
+
+| Slide 1 · Genesis Ring Valley (PCG + 20,605 HISM Canopy Clusters) | Slide 7 · Crown Spire (UE5 Water Plugin + Planar Reflection + Volumetric Clouds) |
+| :---: | :---: |
+| ![Slide 1 Genesis Ring Valley](docs/ue5_captures/studio_hero_slide1_genesis_rings.png) | ![Slide 7 Crown Spire](docs/ue5_captures/studio_hero_slide7_crown_spire.png) |
+
+- **UE5 Water Plugin + Planar Reflection:** Native `WaterBodyCustom` (`Water_Material_Lake`) paired with an FOV-matched `SceneCapture2D` planar mirror (`M_Slide7_PlanarWater` + wind ripple normals) reflecting the eroded snow-capped massif and sunlit clouds across the alpine lake.
+- **High-Res 256³ OpenVDB & Multi-Layer `VolumetricCloud`:** Native 256³ sparse `.vdb` cloud volumes (`generate_pass12_vdb_clouds.py`) + Fab studio VDB packs (`Cloudz: Hi5`, `World Edge Clouds Vdb Effects Pack`) paired with multi-layer `VolumetricCloud` (`MI_VolumetricCloud_Aurora`).
+- **PCG + 20,605+ Nanite HISM Cliff Canopy:** `PCG_Slide1_RingCanopy_10K` PCG graph + Nanite foliage kit (`build_pass12_blendertools_assets.py`) with 20,605 surface-raycast HISM clusters carpeting Rings 0–4 and 9,500+ low-meadow wildflower tufts.
+
 ## Controls
 | Input | Action |
 | :--- | :--- |
